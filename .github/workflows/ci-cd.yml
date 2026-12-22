@@ -464,7 +464,7 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-results
           path: '**/target/surefire-reports/'
@@ -472,7 +472,7 @@ jobs:
 
       - name: Upload coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-reports
           path: '**/target/site/jacoco/jacoco.xml'
@@ -480,7 +480,7 @@ jobs:
 
       - name: Upload JAR artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: built-jars
           path: '*/target/*.jar'
@@ -664,7 +664,7 @@ jobs:
 
       - name: Upload AI persistence reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ai-persistence-reports
           path: |
@@ -935,7 +935,7 @@ jobs:
 
       - name: Upload runtime smoke artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: runtime-smoke-artifacts
           path: artifacts/runtime-smoke/**
@@ -1242,7 +1242,7 @@ jobs:
 
       - name: Upload communication artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: service-communication-${{ github.sha }}
           path: artifacts/service-communication/**
@@ -1352,7 +1352,7 @@ jobs:
 
       - name: Upload perf evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: perf-baseline-evidence
           path: scripts/.release_state/perf/**
