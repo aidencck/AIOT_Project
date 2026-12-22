@@ -8,6 +8,8 @@ spring:
     name: aiot-data-parser
 
 aiot:
+  events:
+    telemetry-stream: ${AIOT_EVENTS_TELEMETRY_STREAM:aiot:stream:telemetry}
   security:
     validate:
       entries: "aiot.internal.token:24"

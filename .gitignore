@@ -45,9 +45,11 @@ buildNumber.properties
 .vscode/
 
 # Environment / Data
-data/
-data/mysql/
-data/redis/
+/data/
+/data/mysql/
+/data/redis/
+# 训练数据集/中间产物（生成物，非源码；原被超广 `data/` 顺带忽略，锚定后显式保留）
+/training/data/
 
 # Test artifacts (may contain real credentials/JWT from local test runs)
 artifacts/
