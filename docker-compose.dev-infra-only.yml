@@ -25,6 +25,11 @@ services:
     platform: linux/amd64
     container_name: aiot-mysql
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [aiot-dev-net]
     ports:
       - "127.0.0.1:3306:3306"
@@ -56,6 +61,11 @@ services:
     platform: linux/arm64/v8
     container_name: aiot-redis
     restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks: [aiot-dev-net]
     ports:
       - "127.0.0.1:6379:6379"

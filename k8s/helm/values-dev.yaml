@@ -14,6 +14,7 @@ secrets:
   aiotJwtSecret: ""          # 必须 ≥32 字节（HS256 最低要求），用 openssl rand -hex 32 生成
   aiotInternalToken: ""
   aiotEmqxWebhookSecret: ""
+  aiotDeviceSecretKey: ""       # 设备密钥加密主密钥（≥32 字节），生产禁用空值；本地可 --set 注入
   grafanaAdminUser: admin
   grafanaAdminPassword: ""
 

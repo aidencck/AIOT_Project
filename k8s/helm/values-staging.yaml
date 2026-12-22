@@ -14,6 +14,7 @@ secrets:
   aiotJwtSecret: ""
   aiotInternalToken: ""
   aiotEmqxWebhookSecret: ""
+  aiotDeviceSecretKey: ""
   grafanaAdminPassword: ""
 
 ingress:

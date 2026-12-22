@@ -1,3 +1,10 @@
+---
+status: active
+owner: architecture
+fact_source: code
+updated_at: 2026-12-22
+---
+
 # AIoT Device Service API 文档
 
 该服务主要处理 `设备与配网域` 的相关业务，包含产品物模型定义、设备拓扑关联（网关与子设备）、一键配网及设备影子管理。

@@ -209,6 +209,7 @@ log "G0 verify running stack"
 STAMP="$(date +%s)"
 OWNER_PHONE="13910${STAMP: -6}"
 MEMBER_PHONE="13920${STAMP: -6}"
+ADMIN_PHONE="${AIOT_PLATFORM_ADMIN_PHONE:-13900000000}"
 PASSWORD="Aa123456!"
 OWNER_NICK="owner-${STAMP}"
 MEMBER_NICK="member-${STAMP}"
@@ -246,6 +247,22 @@ MEMBER_LOGIN_RESP="$(api_gateway member_login POST /api/v1/users/login "" "${MEM
 assert_json_code "${MEMBER_LOGIN_RESP}" "200"
 MEMBER_TOKEN="$(printf '%s' "${MEMBER_LOGIN_RESP}" | jq -r '.data.token')"
 MEMBER_USER_ID="$(printf '%s' "${MEMBER_LOGIN_RESP}" | jq -r '.data.userId')"
+
+log "2b platform admin register and login"
+ADMIN_REGISTER_BODY="$(jq -nc --arg phone "${ADMIN_PHONE}" --arg password "${PASSWORD}" --arg nickname "admin-${STAMP}" '{phone:$phone,password:$password,nickname:$nickname}')"
+ADMIN_REGISTER_HTTP_BODY="$(api_gateway_http admin_register POST /api/v1/users/register "" "${ADMIN_REGISTER_BODY}")"
+ADMIN_REGISTER_HTTP_CODE="$(cat "${ARTIFACT_DIR}/admin_register.http")"
+if [[ "${ADMIN_REGISTER_HTTP_CODE}" == "201" ]]; then
+  [[ -z "${ADMIN_REGISTER_HTTP_BODY}" ]] || fail "admin register should return empty body"
+else
+  log "platform admin phone ${ADMIN_PHONE} 已存在（http=${ADMIN_REGISTER_HTTP_CODE}），直接登录"
+fi
+
+ADMIN_LOGIN_BODY="$(jq -nc --arg phone "${ADMIN_PHONE}" --arg password "${PASSWORD}" '{phone:$phone,password:$password}')"
+ADMIN_LOGIN_RESP="$(api_gateway admin_login POST /api/v1/users/login "" "${ADMIN_LOGIN_BODY}")"
+assert_json_code "${ADMIN_LOGIN_RESP}" "200"
+ADMIN_TOKEN="$(printf '%s' "${ADMIN_LOGIN_RESP}" | jq -r '.data.token')"
+[[ -n "${ADMIN_TOKEN}" && "${ADMIN_TOKEN}" != "null" ]] || fail "admin token missing"
 
 log "3 member initial home list should be empty"
 MEMBER_HOMES_INITIAL="$(api_gateway member_list_homes_initial GET /api/v1/homes "${MEMBER_TOKEN}")"
@@ -298,9 +315,14 @@ ROOM_LIST_RESP="$(api_gateway list_rooms GET "/api/v1/rooms?homeId=${HOME_ID}" "
 assert_json_code "${ROOM_LIST_RESP}" "200"
 assert_jq_equals "${ROOM_LIST_RESP}" ".data[] | select(.id==\"${ROOM_ID}\") | .homeId" "${HOME_ID}"
 
+log "7b owner without platform role cannot create product"
+DENY_CREATE_PRODUCT_BODY="$(jq -nc --arg name "DeniedProduct-${STAMP}" --arg tm "${THING_MODEL}" '{name:$name,description:"denied by platform role",nodeType:1,thingModelJson:$tm}')"
+DENY_CREATE_PRODUCT_RESP="$(api_gateway deny_create_product POST /api/v1/products "${OWNER_TOKEN}" "${DENY_CREATE_PRODUCT_BODY}")"
+assert_json_code "${DENY_CREATE_PRODUCT_RESP}" "403"
+
 log "8 create product and update thing model"
 CREATE_PRODUCT_BODY="$(jq -nc --arg name "${PRODUCT_NAME}" --arg description "Lifecycle product" --arg tm "${THING_MODEL}" '{name:$name,description:$description,nodeType:1,thingModelJson:$tm}')"
-CREATE_PRODUCT_RESP="$(api_gateway create_product POST /api/v1/products "${OWNER_TOKEN}" "${CREATE_PRODUCT_BODY}")"
+CREATE_PRODUCT_RESP="$(api_gateway create_product POST /api/v1/products "${ADMIN_TOKEN}" "${CREATE_PRODUCT_BODY}")"
 assert_json_code "${CREATE_PRODUCT_RESP}" "200"
 PRODUCT_KEY="$(printf '%s' "${CREATE_PRODUCT_RESP}" | jq -r '.data')"
 [[ -n "${PRODUCT_KEY}" && "${PRODUCT_KEY}" != "null" ]] || fail "product key missing"
@@ -309,7 +331,7 @@ GET_PRODUCT_RESP="$(api_gateway get_product GET "/api/v1/products/${PRODUCT_KEY}
 assert_json_code "${GET_PRODUCT_RESP}" "200"
 assert_jq_equals "${GET_PRODUCT_RESP}" '.data.productKey' "${PRODUCT_KEY}"
 
-UPDATE_TM_RESP="$(api_gateway update_thing_model PUT "/api/v1/products/${PRODUCT_KEY}/thing-model" "${OWNER_TOKEN}" "${THING_MODEL_V2}")"
+UPDATE_TM_RESP="$(api_gateway update_thing_model PUT "/api/v1/products/${PRODUCT_KEY}/thing-model" "${ADMIN_TOKEN}" "${THING_MODEL_V2}")"
 assert_json_code "${UPDATE_TM_RESP}" "200"
 GET_PRODUCT_V2_RESP="$(api_gateway get_product_v2 GET "/api/v1/products/${PRODUCT_KEY}" "${OWNER_TOKEN}")"
 assert_jq_equals "${GET_PRODUCT_V2_RESP}" '.data.productKey' "${PRODUCT_KEY}"

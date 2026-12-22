@@ -1,0 +1,798 @@
+{
+  "_comment": "AIOT-GEN: api-endpoints（source: **/src/main/java/**/controller/*Controller.java）。由 scripts/gen_api_manifest.py 生成，禁止手改。键序：service/path/http_method/controller/line。",
+  "count": 99,
+  "endpoints": [
+    {
+      "service": "aiot-auth-service",
+      "controller": "EmqxAuthController",
+      "http_method": "POST",
+      "path": "/api/v1/emqx/auth",
+      "java_file": "aiot-auth-service/src/main/java/com/aiot/auth/controller/EmqxAuthController.java",
+      "line": 32
+    },
+    {
+      "service": "aiot-auth-service",
+      "controller": "EmqxAuthController",
+      "http_method": "POST",
+      "path": "/api/v1/emqx/webhook",
+      "java_file": "aiot-auth-service/src/main/java/com/aiot/auth/controller/EmqxAuthController.java",
+      "line": 42
+    },
+    {
+      "service": "aiot-data-parser",
+      "controller": "InternalKnowledgeController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/knowledge/import-docs",
+      "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
+      "line": 56
+    },
+    {
+      "service": "aiot-data-parser",
+      "controller": "InternalKnowledgeController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/knowledge/rebuild",
+      "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
+      "line": 48
+    },
+    {
+      "service": "aiot-data-parser",
+      "controller": "InternalKnowledgeController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/knowledge/registry",
+      "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
+      "line": 64
+    },
+    {
+      "service": "aiot-data-parser",
+      "controller": "InternalKnowledgeController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/knowledge/search",
+      "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
+      "line": 40
+    },
+    {
+      "service": "aiot-data-parser",
+      "controller": "InternalParserController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/parser/messages",
+      "java_file": "aiot-data-parser/src/main/java/com/aiot/data/controller/InternalParserController.java",
+      "line": 31
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminUiController",
+      "http_method": "GET",
+      "path": "/admin",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminUiController.java",
+      "line": 15
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/ai/evals/regression-gate",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 94
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/ai/persistence/business-live-flow",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 102
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/ai/persistence/history/detail",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 117
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/ai/persistence/query",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 109
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/devices/page",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 76
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/latest-closure",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 66
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/ota/tasks/page",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 86
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/overview",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 58
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "AdminConsoleController",
+      "http_method": "GET",
+      "path": "/api/v1/admin-console/workbench",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
+      "line": 50
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceController",
+      "http_method": "GET",
+      "path": "/api/v1/devices",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
+      "line": 71
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceController",
+      "http_method": "POST",
+      "path": "/api/v1/devices",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
+      "line": 53
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceController",
+      "http_method": "GET",
+      "path": "/api/v1/devices/page",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
+      "line": 81
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceController",
+      "http_method": "DELETE",
+      "path": "/api/v1/devices/{deviceId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
+      "line": 105
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceController",
+      "http_method": "GET",
+      "path": "/api/v1/devices/{deviceId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
+      "line": 63
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceController",
+      "http_method": "PUT",
+      "path": "/api/v1/devices/{deviceId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
+      "line": 94
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceCommandController",
+      "http_method": "POST",
+      "path": "/api/v1/devices/{deviceId}/commands",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceCommandController.java",
+      "line": 40
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceCommandController",
+      "http_method": "GET",
+      "path": "/api/v1/devices/{deviceId}/commands/{commandId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceCommandController.java",
+      "line": 50
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceShadowController",
+      "http_method": "GET",
+      "path": "/api/v1/devices/{deviceId}/shadow",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceShadowController.java",
+      "line": 39
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceShadowController",
+      "http_method": "POST",
+      "path": "/api/v1/devices/{deviceId}/shadow/desired",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceShadowController.java",
+      "line": 49
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceShadowController",
+      "http_method": "POST",
+      "path": "/api/v1/devices/{deviceId}/shadow/reported",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceShadowController.java",
+      "line": 62
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "DeviceTelemetryController",
+      "http_method": "GET",
+      "path": "/api/v1/devices/{deviceId}/telemetry",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceTelemetryController.java",
+      "line": 39
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalAiContextController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/ai/devices/{deviceId}/context",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalAiContextController.java",
+      "line": 28
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalAiContextController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/ai/devices/{deviceId}/runtime-context",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalAiContextController.java",
+      "line": 34
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalDeviceStatusSummaryController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/devices/status/summary",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceStatusSummaryController.java",
+      "line": 20
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalDeviceCompensationController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/devices/unbind/home/{homeId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceCompensationController.java",
+      "line": 26
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalDeviceCompensationController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/devices/unbind/room/{roomId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceCompensationController.java",
+      "line": 32
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalDeviceStatusController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/devices/{deviceId}/status",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceStatusController.java",
+      "line": 29
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalOtaController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/ota/tasks/{taskId}/devices/{deviceId}/report",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalOtaController.java",
+      "line": 27
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "GET",
+      "path": "/api/v1/ota/firmware-packages",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 50
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "POST",
+      "path": "/api/v1/ota/firmware-packages",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 43
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "DELETE",
+      "path": "/api/v1/ota/firmware-packages/{packageId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 58
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "GET",
+      "path": "/api/v1/ota/tasks",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 94
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "POST",
+      "path": "/api/v1/ota/tasks",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 67
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "GET",
+      "path": "/api/v1/ota/tasks/{taskId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 76
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "OtaController",
+      "http_method": "POST",
+      "path": "/api/v1/ota/tasks/{taskId}/cancel",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
+      "line": 85
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProductController",
+      "http_method": "GET",
+      "path": "/api/v1/products",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
+      "line": 52
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProductController",
+      "http_method": "POST",
+      "path": "/api/v1/products",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
+      "line": 44
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProductController",
+      "http_method": "DELETE",
+      "path": "/api/v1/products/{productKey}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
+      "line": 69
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProductController",
+      "http_method": "GET",
+      "path": "/api/v1/products/{productKey}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
+      "line": 60
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProductController",
+      "http_method": "PUT",
+      "path": "/api/v1/products/{productKey}/thing-model",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
+      "line": 80
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProvisionController",
+      "http_method": "POST",
+      "path": "/api/v1/provision/exchange",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProvisionController.java",
+      "line": 70
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProvisionController",
+      "http_method": "GET",
+      "path": "/api/v1/provision/token",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProvisionController.java",
+      "line": 56
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "ProvisionController",
+      "http_method": "POST",
+      "path": "/api/v1/provision/token",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProvisionController.java",
+      "line": 40
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "GET",
+      "path": "/api/v1/homes",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 68
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "POST",
+      "path": "/api/v1/homes",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 56
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "DELETE",
+      "path": "/api/v1/homes/{homeId}",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 81
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "PUT",
+      "path": "/api/v1/homes/{homeId}",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 108
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "GET",
+      "path": "/api/v1/homes/{homeId}/members",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 94
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "POST",
+      "path": "/api/v1/homes/{homeId}/members",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 124
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "DELETE",
+      "path": "/api/v1/homes/{homeId}/members/{userId}",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 157
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "PUT",
+      "path": "/api/v1/homes/{homeId}/members/{userId}/role",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 140
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "GET",
+      "path": "/api/v1/homes/{homeId}/permission/check",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 171
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "InternalHomeController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/homes/{homeId}/permission/check",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/InternalHomeController.java",
+      "line": 42
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "InternalHomeController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/homes/{homeId}/relation/check",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/InternalHomeController.java",
+      "line": 53
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "RoomController",
+      "http_method": "GET",
+      "path": "/api/v1/rooms",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
+      "line": 62
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "RoomController",
+      "http_method": "POST",
+      "path": "/api/v1/rooms",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
+      "line": 49
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "RoomController",
+      "http_method": "DELETE",
+      "path": "/api/v1/rooms/{roomId}",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
+      "line": 94
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "RoomController",
+      "http_method": "PUT",
+      "path": "/api/v1/rooms/{roomId}",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
+      "line": 76
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "UserController",
+      "http_method": "POST",
+      "path": "/api/v1/users/login",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
+      "line": 43
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "UserController",
+      "http_method": "POST",
+      "path": "/api/v1/users/register",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
+      "line": 33
+    },
+    {
+      "service": "aiot-mqtt-adapter",
+      "controller": "MqttIngressController",
+      "http_method": "POST",
+      "path": "/api/v1/mqtt/messages",
+      "java_file": "aiot-mqtt-adapter/src/main/java/com/aiot/mqtt/controller/MqttIngressController.java",
+      "line": 31
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/ai/evals/{sceneType}/regression-gate",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 159
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/ai/persistence/business-live-flow",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 189
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "POST",
+      "path": "/api/v1/admin/ai/persistence/control-plane/drain",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 197
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/ai/persistence/history/detail",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 180
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/ai/persistence/query",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 173
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/ai/persistence/status",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 166
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/alarms",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 74
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "POST",
+      "path": "/api/v1/admin/alarms/{alarmId}/ack",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 84
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "POST",
+      "path": "/api/v1/admin/alarms/{alarmId}/resolve",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 94
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/audits",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 152
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/dashboard/overview",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 145
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "GET",
+      "path": "/api/v1/admin/work-orders",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 103
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "POST",
+      "path": "/api/v1/admin/work-orders/sla/check",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 138
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "POST",
+      "path": "/api/v1/admin/work-orders/{workOrderId}/claim",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 118
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "OpsAdminController",
+      "http_method": "POST",
+      "path": "/api/v1/admin/work-orders/{workOrderId}/resolve",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
+      "line": 128
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiDiagnosisController",
+      "http_method": "GET",
+      "path": "/api/v1/ai/cases/search",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
+      "line": 66
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiDiagnosisController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/diagnosis",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
+      "line": 43
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiDiagnosisController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/diagnosis/report",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
+      "line": 51
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiDiagnosisController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/feedback",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
+      "line": 59
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleDraftController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/rule-drafts",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleDraftController.java",
+      "line": 29
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleController",
+      "http_method": "GET",
+      "path": "/api/v1/ai/rules",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
+      "line": 109
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/rules/draft",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
+      "line": 45
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleController",
+      "http_method": "DELETE",
+      "path": "/api/v1/ai/rules/{ruleId}",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
+      "line": 97
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleController",
+      "http_method": "PUT",
+      "path": "/api/v1/ai/rules/{ruleId}",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
+      "line": 83
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/rules/{ruleId}/approve",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
+      "line": 54
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "AiRuleController",
+      "http_method": "POST",
+      "path": "/api/v1/ai/rules/{ruleId}/reject",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
+      "line": 68
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "InternalOpsController",
+      "http_method": "GET",
+      "path": "/api/v1/internal/ops/devices/{deviceIdentity}/summary",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/InternalOpsController.java",
+      "line": 24
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "DeadLetterController",
+      "http_method": "DELETE",
+      "path": "/api/v1/ops/dlq",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/DeadLetterController.java",
+      "line": 50
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "DeadLetterController",
+      "http_method": "GET",
+      "path": "/api/v1/ops/dlq",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/DeadLetterController.java",
+      "line": 30
+    },
+    {
+      "service": "aiot-rule-engine",
+      "controller": "DeadLetterController",
+      "http_method": "POST",
+      "path": "/api/v1/ops/dlq/{recordId}/replay",
+      "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/DeadLetterController.java",
+      "line": 40
+    }
+  ]
+}

@@ -102,46 +102,17 @@ updated_at: 2026-09-09
 
 ## 3. 核心 API 契约定义 (RESTful)
 
-针对应用层（App/Web）与设备服务交互，定义以下核心 RESTful API。
+> **本文件已归档（status: archived）。** API 端点的唯一事实源（SSOT）为各服务 Controller 源码，
+> 由 `scripts/gen_api_manifest.py` 派生端点清单 `scripts/lib/api_endpoints.json`，
+> 并以 `docs/api_index.md` 呈现全端点索引。请勿在本文件维护 API 清单——
+> 端点增删须改 Controller，再重跑生成器；漂移由 `scripts/check_api_doc_drift.sh` 门禁阻断。
 
-### 3.1 产品管理接口
+当前端点契约详见：
 
-*   **创建产品**
-    *   `POST /api/v1/products`
-    *   **Body**: `{"name": "...", "description": "...", "nodeType": "direct"}`
-    *   **Response**: `201 Created`
-
-*   **更新产品物模型**
-    *   `PUT /api/v1/products/{productId}/thing-model`
-    *   **Body**: *(见上述 TSL JSON)*
-    *   **Response**: `200 OK`
-
-### 3.2 设备生命周期管理接口
-
-*   **注册设备 (生成三元组)**
-    *   `POST /api/v1/devices`
-    *   **Body**: `{"productId": "...", "deviceName": "Thermostat-01"}`
-    *   **Response**: `{"deviceId": "...", "deviceSecret": "..."}`
-
-*   **获取设备详情与在线状态**
-    *   `GET /api/v1/devices/{deviceId}`
-    *   **Response**: `{"deviceId": "...", "status": "online", "lastActiveTime": "..."}`
-
-### 3.3 设备交互与影子控制接口
-
-*   **获取设备当前属性 (来自设备影子)**
-    *   `GET /api/v1/devices/{deviceId}/properties`
-    *   **Response**: `{"temperature": 24.5, "powerSwitch": 1}`
-
-*   **设置设备属性 (下发指令)**
-    *   `PUT /api/v1/devices/{deviceId}/properties`
-    *   **Body**: `{"powerSwitch": 0}`
-    *   **Response**: `202 Accepted` *(由于网络延迟，通常返回异步接受状态)*
-
-*   **调用设备服务**
-    *   `POST /api/v1/devices/{deviceId}/services/{serviceIdentifier}`
-    *   **Body**: `{"delaySeconds": 10}`
-    *   **Response**: `{"messageId": "msg-12345", "status": "pending"}`
+- 全端点索引：[`docs/api_index.md`](api_index.md)
+- 设备域：[`docs/api_device_service.md`](api_device_service.md)
+- 空间与用户域：[`docs/api_home_service.md`](api_home_service.md)
+- 后台控制台：[`docs/api_admin_console.md`](api_admin_console.md)
 
 ---
 

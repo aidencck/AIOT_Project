@@ -293,6 +293,8 @@ services:
       AIOT_HOME_SERVICE_URL: lb://aiot-home-service # Spring Cloud LoadBalancer服务地址，使用compose服务名
       AIOT_RULE_SERVICE_URL: lb://aiot-rule-engine
       AIOT_DATA_PARSER_BASE_URL: lb://aiot-data-parser
+      # 平台管理员手机号白名单（逗号分隔）；dev 默认放行脚本用管理员号（fail-closed：留空=禁止写）
+      AIOT_PLATFORM_ADMIN_PHONES: ${AIOT_PLATFORM_ADMIN_PHONES:-13900000000}
     depends_on:
       # 服务启动顺序控制，依赖上游服务健康检查通过才启动当前服务
       mysql:

@@ -117,5 +117,5 @@ flowchart LR
 
 ### 3. 上线回滚机制 (Rollback)
 * 每次生产发布必须采用 **蓝绿部署 (Blue-Green Deployment)** 或 **滚动更新 (Rolling Update)**，确保业务 0 中断。
-* 数据库 DDL 必须通过 Flyway 或 Liquibase 进行版本控制，严禁直接在生产库执行 SQL。
+* 数据库 DDL 必须通过 `aiot-db-migrator` 的 Flyway 进行版本控制（禁止引入 Liquibase 等第二套迁移体系），严禁直接在生产库执行 SQL。
 * 若出现 P0 级故障，确保 3 分钟内通过 K8s ReplicaSet 切换回退到上一版本镜像。

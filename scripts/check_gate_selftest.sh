@@ -40,7 +40,7 @@ if [ -z "$GATE_RUNNABLE" ]; then
 fi
 
 # 本脚本实现了注入口的维度（与 SSOT 交集须完整，否则判漂移）
-IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure"
+IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure api_doc"
 
 backup_file()  { cp "$1" "$1.selftest.bak"; }
 restore_file() { [ -f "$1.selftest.bak" ] && mv "$1.selftest.bak" "$1"; }
@@ -118,6 +118,15 @@ t2,n=re.subn(r"(\*\s*)\[x\](\s*\*\*任务\s*1\.1)", r"\g<1>[ ]\g<2>", t, count=1
 assert n==1,"未匹配任务 1.1 勾选态"
 p.write_text(t2,encoding="utf-8")' \
         "bash scripts/check_capability_closure.sh" 1 ;;
+    api_doc)
+      # 向派生索引 docs/api_index.md 注入一条虚构端点 → check_api_doc_drift.sh 的
+      # GHOST 维度应触发 RC=1（治「文档虚构 /api/... 端点」漂移）
+      run_case api_doc "docs/api_index.md" '
+import pathlib
+p=pathlib.Path("docs/api_index.md"); t=p.read_text(encoding="utf-8")
+assert "aiot-device-service" in t, "api_index.md 锚点缺失"
+p.write_text(t.rstrip("\n")+"\n- GHOST /api/v1/__selftest_ghost__\n",encoding="utf-8")' \
+        "bash scripts/check_api_doc_drift.sh" 1 ;;
     *)
       echo "  ! $1: 无注入口实现（SSOT 声明 runnable 但脚本缺失 → 漂移）"; return 2 ;;
   esac

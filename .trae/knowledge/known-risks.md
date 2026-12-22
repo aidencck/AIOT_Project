@@ -46,11 +46,11 @@
 
 | # | 风险 | 证据 | 止损动作 | 状态 |
 |---|---|---|---|---|
-| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛） | 无 downlink 事件 / 无 ack 契约 / `CommandReq` 死代码 | W2.0 冻结 ack 契约 + W2.2 建 `device_command` 表与端到端 IT | 待处理 |
+| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛） | 无 downlink 事件 / 无 ack 契约 / `CommandReq` 死代码 | W2.0 冻结 ack 契约 + W2.2 建 `device_command` 表与端到端 IT | 已落地（2026-12-22，W2.0 冻结 `edge/contracts/device_command.schema.json` + W2.2 `V1_1_10__device_command_loop.sql` 建表 + `DeviceCommandServiceImpl`(desired→`COMMAND_DISPATCH`→`COMMAND_ACK`→ACKED→reported 回写) + 端到端 IT `DeviceCommandLoopIntegrationTest`） |
 | D2 | auth↔home 账号域归属不清（账号实落 home-service） | architecture-map 称 auth=账号/JWT，实落 home | W1.1 出 ADR-001（迁 auth 或更名对齐） | 待处理 |
 | D3 | shadow-service 归属不清（影子状态机现在 device-service） | shadow-service 无影子读写落点 | W1.2 出 ADR-002 + W2.1 shadow 归位 | 待处理 |
-| D4 | 多租户缺失（无 tenant 表 / 无 tenant_id） | 16 表无 tenant；JWT 无 tenant claim | W2.4 一次性设计 tenant + 全表 tenant_id + 越权测试=0 | 待处理 |
-| D5 | 遥测持久化/事件分流缺失（device-event 混入遥测） | 无 `aiot:stream:telemetry` 独立流 / 无时序表 | W2.3 遥测独立流 + 时序表 + rule-engine 按 type 分流 | 待处理 |
+| D4 | 多租户缺失（无 tenant 表 / 无 tenant_id） | 16 表无 tenant；JWT 无 tenant claim | W2.4 一次性设计 tenant + 全表 tenant_id + 越权测试=0 | 已落地（2026-12-22，ADR-0004；一次性迁移 `aiot_cloud/V1_1_13__multi_tenant.sql` + `aiot_home/V1_0_7__multi_tenant.sql` 建 `tenant` 表 + 全表 `tenant_id`；JWT `tenant_id` claim + 网关 `X-Tenant-Id` 透传 + `TenantLineInnerInterceptor` SQL 层强制；越权回归 `TenantIsolationInterceptorTest` 全绿） |
+| D5 | 遥测持久化/事件分流缺失（device-event 混入遥测） | 无 `aiot:stream:telemetry` 独立流 / 无时序表 | W2.3 遥测独立流 + 时序表 + rule-engine 按 type 分流 | 已落地（2026-12-22，`V1_1_12__telemetry_persistence.sql` 建 `device_telemetry` 时序表 + `aiot:stream:telemetry` 独立流(`TelemetryStreamSubscriber`) + `DataParserServiceImpl` 按 `eventType` 分流 + rule-engine `TelemetryEventSubscriber` 按 type 消费） |
 | D6 | 前端测试覆盖不足（12 视图无组件测试） | 前端门禁仅 4 测试文件（22 tests） | W3.1 补 12 视图 ≥60% 行覆盖并纳入 CI 硬门禁 | 待处理 |
 | D7 | 文档与代码不一致（成熟度列/状态列/PROJECT_STATUS） | rule-engine 成熟度曾三源互斥；PROJECT_STATUS 称已设计 tenant 表 | W0.2 漂移门禁（成熟度/服务表/README 已对齐）+ W4.1 全量文档对齐 | 待处理 |
 | D8 | 缺失模块（告警通知服务 / 时序查询 BFF） | 告警仅到 Alertmanager，无到人通知落点 | W3.2 按经营决策二选一（可延后/不做） | 待处理 |

@@ -17,6 +17,8 @@ services:
     environment:
       AIOT_ENV: prod
       SPRING_PROFILES_ACTIVE: prod
+      # 平台管理员手机号白名单（逗号分隔）：prod 必须显式配置，缺失即 fail-fast
+      AIOT_PLATFORM_ADMIN_PHONES: ${AIOT_PLATFORM_ADMIN_PHONES:?prod 必须显式配置平台管理员}
 
   aiot-auth-service:
     environment:

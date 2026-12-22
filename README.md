@@ -27,8 +27,10 @@ C --> D["AI-native：规则智能+数据智能"]:::target
 
 ## 项目状态
 
-- 已落地：`aiot-gateway`、`aiot-auth-service`、`aiot-device-service`、`aiot-home-service`
-- 骨架阶段：`aiot-shadow-service`、`aiot-rule-engine`、`aiot-mqtt-adapter`、`aiot-data-parser`
+<!-- AIOT-GEN: readme-status -->
+- 已落地：`aiot-gateway`、`aiot-device-service`、`aiot-auth-service`、`aiot-home-service`
+- 骨架阶段：`aiot-rule-engine`、`aiot-mqtt-adapter`、`aiot-data-parser`、`aiot-shadow-service`
+<!-- AIOT-GEN-END: readme-status -->
 - 统一公共模块：`aiot-common`
 
 ## 产品路线图

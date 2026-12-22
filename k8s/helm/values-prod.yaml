@@ -14,6 +14,7 @@ secrets:
   aiotJwtSecret: ""
   aiotInternalToken: ""
   aiotEmqxWebhookSecret: ""
+  aiotDeviceSecretKey: ""
   grafanaAdminPassword: ""
 
 # 生产扩容：HPA 与 replicas 保持 minReplicas 一致，避免互相覆盖。

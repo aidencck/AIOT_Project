@@ -115,6 +115,10 @@ spec:
               valueFrom: {secretKeyRef: {name: aiot-secrets, key: AIOT_JWT_SECRET}}
             - name: AIOT_INTERNAL_TOKEN
               valueFrom: {secretKeyRef: {name: aiot-secrets, key: AIOT_INTERNAL_TOKEN}}
+            {{- if or (eq $s.name "auth-service") (eq $s.name "device-service") }}
+            - name: AIOT_DEVICE_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: aiot-secrets, key: AIOT_DEVICE_SECRET_KEY}}
+            {{- end }}
             {{- if eq $s.name "auth-service" }}
             - name: AIOT_EMQX_WEBHOOK_SECRET
               valueFrom: {secretKeyRef: {name: aiot-secrets, key: AIOT_EMQX_WEBHOOK_SECRET}}
@@ -138,6 +142,8 @@ spec:
               valueFrom: {configMapKeyRef: {name: aiot-common-config, key: AIOT_CROSS_SERVICE_CB_FAILURE_THRESHOLD}}
             - name: AIOT_CROSS_SERVICE_CB_OPEN_MS
               valueFrom: {configMapKeyRef: {name: aiot-common-config, key: AIOT_CROSS_SERVICE_CB_OPEN_MS}}
+            - name: AIOT_PLATFORM_ADMIN_PHONES
+              valueFrom: {configMapKeyRef: {name: aiot-common-config, key: AIOT_PLATFORM_ADMIN_PHONES}}
             {{- end }}
             {{- if eq $s.name "home-service" }}
             - name: AIOT_DEVICE_SERVICE_URL

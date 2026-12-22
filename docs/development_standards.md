@@ -2,7 +2,7 @@
 status: current
 owner: 架构组
 fact_source: 代码 + 团队约定
-updated_at: 2026-09-09
+updated_at: 2026-12-22
 ---
 
 # AIoT 后端全局开发与协同规范 (Development Standards)
@@ -72,13 +72,13 @@ updated_at: 2026-09-09
 ### 4.2 链路追踪 (MDC TraceID)
 在分布式架构下，为便于排查问题，所有日志输出必须携带 `traceId`。
 网关层生成唯一 `traceId`，通过 HTTP Header 传递给下游微服务，微服务拦截器将其放入 SLF4J MDC 中。日志输出格式强制包含 `[%X{traceId}]`。
-*   **【强制卡点】跨线程与跨服务 TraceId**：当使用 `@Async`、自定义线程池时，必须使用 MDC `TaskDecorator` 将 `traceId` 传递给子线程。使用 `FeignClient` 时，必须配置 `RequestInterceptor` 透传 `X-Trace-Id` 请求头。
+*   **【强制卡点】跨线程与跨服务 TraceId**：使用 `@Async`、自定义线程池、`CompletableFuture` 时必须保证 `traceId` 不丢（推荐 MDC `TaskDecorator` 注入上下文，禁止裸 `CompletableFuture.supplyAsync`）；跨服务统一用 Spring `RestClient` 并透传 `X-Trace-Id` 请求头（禁止引入 `@FeignClient`，见 `.cursorrules` §5/§6）。
 
 ---
 
 ## 5. 微服务集成与组件装配规范 (Microservice Integration)
 
-*   **【强制卡点】包扫描范围**：新建微服务模块时，其 Spring Boot 启动类必须显式声明 `@ComponentScan(basePackages = {"com.aiot"})`，否则 `aiot-common` 中的核心组件（如全局异常处理器、拦截器）将由于包路径不一致而失效。
+*   **【强制卡点】包扫描范围**：新建微服务模块时，其 Spring Boot 启动类必须使 `com.aiot.common` 被组件扫描覆盖——合法形态为 `@ComponentScan(basePackages = {"com.aiot"})` 或 `{"com.aiot.<svc>", "com.aiot.common"}`；否则 `aiot-common` 中的核心组件（如全局异常处理器、拦截器）将由于包路径不一致而失效。
 *   **【强制卡点】异常 HTTP 状态码同步**：在 `GlobalExceptionHandler` 中拦截异常时，必须使用 `@ResponseStatus` 或返回 `ResponseEntity` 以确保 HTTP 状态码的准确性（如业务参数错误返回 400，系统崩溃返回 500）。禁止在 500 崩溃时依然返回 HTTP 200 OK，这会导致前端网关和监控告警系统失效。
 *   **【强制卡点】异常拦截覆盖面**：必须显式拦截 `HttpRequestMethodNotSupportedException` 和 `ConstraintViolationException` 等 Spring MVC 基础异常。
 *   **【VibeCoding 强制】声明式鉴权与 RBAC**：微服务内涉及跨切面（Cross-Cutting）的逻辑（如：判断用户角色是否为 Admin、是否拥有某接口权限），**严禁**在 Service 的业务代码中散落硬编码的 `if (role != x)` 判断。**必须**通过自定义注解（如 `@RequireHomeRole`）结合 Spring AOP 切面实现声明式拦截。
@@ -141,6 +141,6 @@ updated_at: 2026-09-09
 *   **【P1 推荐】安全序列化策略**：统一采用 `GenericJackson2JsonRedisSerializer` 或显式 DTO 序列化。
 
 ### 9.4 数据库变更与索引治理
-*   **【P0 强制】DDL 版本化**：所有表结构/索引/约束变更必须通过 Flyway/Liquibase 脚本交付，禁止手工改线上库。
+*   **【P0 强制】DDL 版本化**：所有表结构/索引/约束变更**只走 `aiot-db-migrator` 的 Flyway 脚本**交付，禁止手工改线上库；禁止引入 Liquibase 等第二套迁移体系（见 `.cursorrules` §4.2）。
 *   **【P1 强制】索引设计评审**：新增分页或高频查询接口，必须同步提交 `where + order by` 对齐的索引设计，不满足则不允许合并。
 *   **【P1 强制】唯一约束前置**：关键业务键必须有唯一约束或幂等键策略，避免脏数据反复出现。

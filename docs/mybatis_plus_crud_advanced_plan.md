@@ -28,7 +28,7 @@
 - `home_member` 建议增加索引：`idx_user_role(user_id, role)`，优化用户家庭列表查询。
 
 ### 2.3 DDL 管理规范
-- 生产环境数据库变更必须通过 Flyway/Liquibase 版本化，不允许手工改表。
+- 生产环境数据库变更必须通过 `aiot-db-migrator` 的 Flyway 版本化（禁止引入 Liquibase），不允许手工改表。
 - DDL 与代码变更保持同一迭代发布，避免应用版本与表结构不匹配。
 
 ## 3. CRUD 进阶规范

@@ -1,3 +1,10 @@
+---
+status: active
+owner: architecture
+fact_source: code
+updated_at: 2026-12-22
+---
+
 # Admin Console API（前端对接）
 
 面向后台管理前端的聚合接口，统一返回家庭、成员、产品、设备、OTA 与运维闭环核心数据。

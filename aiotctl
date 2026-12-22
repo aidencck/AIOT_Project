@@ -64,6 +64,10 @@ ${C_BOLD}【重置与部署模式】${C_RST}
 ${C_BOLD}【体检与验证】${C_RST}
   doctor                              自检: 命令存在/密钥长度/端口占用/compose语法
   verify  <mode>                      mode=infra|dev|local|admin|prod  → TCP+健康检查
+  verify-app [--mode <m>] [--with-up] 运行时冒烟: 起服务+关键链路响应断言(G6)
+  vibe-l5    [--json] [--require-runtime-evidence]  L5 自治闭环判据自证(9 结构谓词+可选运行时证据)
+  vibe-metrics [--assert] [--json]    L5 度量闭环: 聚合 gate 序列, 断言 pass_rate 不劣化
+  frontend-gate                       前端门禁: 跑 aiot-admin-web vitest(无模块则 skipped)
   logs    <mode> [svc]                模式日志 tail；可指定单个服务
   ps      <mode>                      容器列表
   down    [all|infra|dev|local|admin|ci|prod|staging] [--volumes]
@@ -357,6 +361,7 @@ doctor_all() {
     "AIOT_JWT_SECRET 32"
     "AIOT_INTERNAL_TOKEN 24"
     "AIOT_EMQX_WEBHOOK_SECRET 24"
+    "AIOT_DEVICE_SECRET_KEY 32"
     "EMQX_API_PASSWORD 12"
   )
   local row k min val
@@ -412,6 +417,23 @@ cmd_ps()         { local mode="${1:-main}"; ps_print "$mode"; }
 # 收益：用户可以随时验证任意环境的健康状态，部署后的验证流程标准化
 # 灵活性：支持所有新增的部署模式，自动加载对应端口列表发起检查
 cmd_verify()     { local mode="${1:-main}"; verify_poll "$mode"; }
+# 运行时应用冒烟命令：转发到 scripts/verify_app_smoke.sh（OP-6，G6 关键链路响应断言）
+# 第一性原理：编译/单测通过 ≠ 能跑起来，必须有一道"起真实服务 + 打关键链路"的运行门禁
+# 核心功能：透传 --mode/--with-up/--timeout/--json 给底层脚本，完成起服务+断言+看日志闭环
+# 硬门禁：关键链路 readiness 断言失败即退出码非 0（供发布流程自动回滚）
+cmd_verify-app() { ( cd "$AIOT_ROOT_DIR" && bash scripts/verify_app_smoke.sh "$@" ); }
+# L5 度量闭环命令：聚合 gate 运行序列 + 风险库计数，断言 pass_rate 不劣化（PERF_INDICATORS 指标 8–12 标定载体）
+# 第一性原理：L4「度量单调上升」必须有可执行的载体，否则只是口头要求；趋势劣化必须机器可判
+# 核心功能：透传 []/--assert/--json，采集 .trae/eval/vibe_metrics_series.jsonl 并对比上一条，劣化即非 0 退出
+cmd_vibe-metrics() { ( cd "$AIOT_ROOT_DIR" && bash scripts/vibe_metrics.sh "$@" ); }
+# L5 判据自证命令：把「L5=自治闭环」降维成结构谓词集合，一次运行输出是否达 L5（可入 CI 阻断）
+# 第一性原理：能力定级若靠人工评估即不可复现；自证谓词让 L5 成为机器可判定的门禁而非主观结论
+# 核心功能：默认 9 结构谓词（CI 无条件断言），--require-runtime-evidence 追加 P10 运行时 G6 证据
+cmd_vibe-l5() { ( cd "$AIOT_ROOT_DIR" && bash scripts/check_vibe_l5.sh "$@" ); }
+# 前端门禁命令：跑 aiot-admin-web vitest，补齐前后端测试证据不对称（Vue vs Java）
+# 第一性原理：测试证据覆盖若长期单边（后端 101 vs 前端 4），CI 绿灯即失真
+# 核心功能：无前端模块/node_modules 时 skipped(0)（CI 先 npm ci），vitest 失败即 failed 阻断
+cmd_frontend-gate() { ( cd "$AIOT_ROOT_DIR" && bash scripts/check_frontend_gate.sh "$@" ); }
 # 容器停止命令：支持停止任意模式的容器，可选删除数据卷，支持全量停止所有模式的容器
 # 第一性原理：资源释放必须有统一的入口，避免用户手动执行compose down导致的资源泄漏
 # 核心功能：根据用户输入的目标模式，调用compose::down函数停止容器，支持--volumes参数删除数据卷，all参数停止所有模式的容器
@@ -717,7 +739,8 @@ case "$sub" in
   infra|dev|local|admin|ci) "cmd_${sub}" "$@" ;;
   build|deploy|migrate|canary|rollback|gate|artifact-check) "cmd_${sub}" "$@" ;;
   reset) "cmd_${sub}" "$@" ;;
-  doctor|verify|logs|ps|down|release-health) "cmd_${sub}" "$@" ;;
+  doctor|verify|verify-app|logs|ps|down|release-health) "cmd_${sub}" "$@" ;;
+  vibe-metrics|vibe-l5|frontend-gate) "cmd_${sub}" "$@" ;;
   log-query) cmd_log-query "$@" ;;
   test|drill|ai|observability|jvm-diagnostics|docker-ops) "cmd_${sub}" "$@" ;;
   *) log::fatal "unknown command: $sub  (see ./aiotctl help)" ;;

@@ -101,6 +101,7 @@ secret::reset() {
       # 安全密钥/密码为外部注入（shell/CI/k8s），非 runtime.env 契约变量；不得 reset，
       # 否则 pass-through 自引用（KEY=${KEY}）会展开为空，被误判为缺失。
       [[ "$k" == "AIOT_JWT_SECRET" || "$k" == "AIOT_INTERNAL_TOKEN" || "$k" == "AIOT_EMQX_WEBHOOK_SECRET" \
+        || "$k" == "AIOT_DEVICE_SECRET_KEY" || "$k" == "AIOT_PLATFORM_ADMIN_PHONES" \
         || "$k" == "MYSQL_PASSWORD" || "$k" == "EMQX_API_PASSWORD" || "$k" == "GRAFANA_ADMIN_PASSWORD" ]] && continue
       unset "$k" 2>/dev/null || true
     done < <(sed -nE 's/^([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$f")
@@ -141,7 +142,7 @@ secret::load_file() {
 # GRAFANA_ADMIN_PASSWORD 不在此列：grafana 仅在 observability profile 启动，缺省由 compose 空值处理。
 secret::require_secrets() {
   local name missing=""
-  for name in AIOT_JWT_SECRET AIOT_INTERNAL_TOKEN AIOT_EMQX_WEBHOOK_SECRET MYSQL_PASSWORD EMQX_API_PASSWORD; do
+  for name in AIOT_JWT_SECRET AIOT_INTERNAL_TOKEN AIOT_EMQX_WEBHOOK_SECRET AIOT_DEVICE_SECRET_KEY MYSQL_PASSWORD EMQX_API_PASSWORD; do
     [[ -n "${!name:-}" ]] || missing+=" ${name}"
   done
   [[ -z "$missing" ]] || log::fatal "Missing required secrets:${missing}（请从 compose/env/${AIOT_ENV}/.env.example 复制为 runtime.env 并填值）"

@@ -222,6 +222,8 @@ services:
       AIOT_HOME_SERVICE_URL: lb://aiot-home-service
       AIOT_RULE_SERVICE_URL: lb://aiot-rule-engine
       AIOT_DATA_PARSER_BASE_URL: lb://aiot-data-parser
+      # 平台管理员手机号白名单（逗号分隔）；staging 默认放行脚本用管理员号，prod 覆盖为显式必填（见 compose.prod.yml）
+      AIOT_PLATFORM_ADMIN_PHONES: ${AIOT_PLATFORM_ADMIN_PHONES:-13900000000}
     depends_on:
       mysql:
         condition: service_healthy

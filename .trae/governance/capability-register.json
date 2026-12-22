@@ -50,8 +50,12 @@
       "matrix_key": "",
       "closed": false,
       "partial": true,
-      "why_open": "任务 4.1 通道已建，但 4.2 指令回执/影子收敛、4.3 E2E 未完成 → 远程控制能力未闭环，禁止按『已交付』计。",
-      "evidence": []
+      "why_open": "4.1 通道 + 4.2 指令回执/影子收敛已落地（device_command 表 + COMMAND_ACK → ACKED → reported 回写 + 端到端 IT）；4.3 千级设备并发 E2E 压测未落地 → 远程控制能力未闭环，禁止按『已交付』计。",
+      "evidence": [
+        { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_10__device_command_loop.sql" },
+        { "kind": "file", "ref": "aiot-device-service/src/test/java/com/aiot/device/service/impl/DeviceCommandLoopIntegrationTest.java" },
+        { "kind": "file", "ref": "edge/contracts/device_command.schema.json" }
+      ]
     },
     {
       "id": "telemetry-rule-pipeline",
@@ -61,8 +65,11 @@
       "matrix_key": "规则执行闭环产品化",
       "closed": false,
       "partial": false,
-      "why_open": "数据域整体未交付（无 TSDB 落地），仅事件消费链路（Stream+DLQ+回收）可运行。",
-      "evidence": []
+      "why_open": "数据域整体未交付（无 TSDB 落地）；D5 已落地遥测持久化(device_telemetry 表)+独立流(aiot:stream:telemetry)+按 type 分流，事件消费链路可运行。",
+      "evidence": [
+        { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_12__telemetry_persistence.sql" },
+        { "kind": "file", "ref": "edge/contracts/telemetry_property_report.schema.json" }
+      ]
     },
     {
       "id": "device-shadow-product",

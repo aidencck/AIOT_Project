@@ -85,7 +85,9 @@
       { "id": "agent_tools_bound", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_agent_spec.sh tools ⊆ 角色允许集 = 100%（只读 Agent 无写/执行工具） + CI trae-memory-baseline",
         "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
       { "id": "capability_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_capability_closure.sh（能力注册表 closed ⟺ PROJECT_STATUS 任务全勾 ∧ evidence 可达 ∧ matrix 状态=current） + CI capability-closure-guard",
-        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh capability_closure", "expect_rc": 1, "runnable": true } }
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh capability_closure", "expect_rc": 1, "runnable": true } },
+      { "id": "api_doc", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_api_manifest.py --check + check_api_doc_drift.sh(GHOST/COVERAGE/STALE) + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_doc", "expect_rc": 1, "runnable": true } }
     ]
   },
   "drift": {
@@ -121,6 +123,16 @@
           "ssot_require": ["traceId", "TaskDecorator", "supplyAsync"],
           "mirrors": { "docs/development_standards.md": ["traceId", "TaskDecorator", "supplyAsync"] } }
       ]
+    },
+    "_api_doc_comment": "API 契约↔文档漂移门禁口径 SSOT：scripts/check_api_doc_drift.sh 参照本段比对「Controller 源派生的端点清单」（manifest）与文档中出现的 /api/... 端点，禁止在脚本内硬编码路径/阈值。三维判据：①GHOST 文档端点不在 manifest（含 `**` 通配按前缀放行）→ rc=1，除非命中 ghost_allowlist；②COVERAGE 被 ≥1 文档引用的 manifest 端点（按 path 归并）/总端点 ≥ min_coverage，否则 rc=1；③STALE 调 gen_api_manifest.py --check（manifest 与 Controller 源不一致）→ rc=1。manifest 由 scripts/gen_api_manifest.py 从 Controller 源**重生成**（禁手改），docs/api_index.md 为其派生的全端点索引（COVERAGE=1.0 载体）。",
+    "api_doc": {
+      "manifest": "scripts/lib/api_endpoints.json",
+      "generator": "scripts/gen_api_manifest.py",
+      "doc_globs": ["docs/api_*.md"],
+      "legacy_docs": ["docs/ddd_and_api_contract.md"],
+      "min_coverage": 1.0,
+      "ghost_allowlist": [],
+      "metric_field": "api_doc_drift"
     }
   },
   "risk_register": {

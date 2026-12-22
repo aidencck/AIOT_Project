@@ -157,6 +157,9 @@ jobs:
       - name: Verify code-doc drift (ports / service table / maturity / responsibility)
         run: bash scripts/check_code_doc_drift.sh
 
+      - name: Verify api contract doc drift (manifest ghost / coverage / stale)
+        run: bash scripts/check_api_doc_drift.sh
+
       - name: Verify risk register consistency (status lexicon / struct_debt)
         run: bash scripts/check_risk_register.sh
 

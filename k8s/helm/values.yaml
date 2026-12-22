@@ -19,6 +19,8 @@ common:
   crossServiceRetryBackoffMs: 200
   crossServiceCbFailureThreshold: 3
   crossServiceCbOpenMs: 10000
+  # 平台管理员手机号白名单（逗号分隔）；留空=禁止产品写操作（fail-closed）。由外部覆盖/--set 注入。
+  platformAdminPhones: ""
 
 # 托管服务端点抽象：切云托管 RDS/Redis 时只改此处，不改各服务 workload。
 endpoints:
@@ -47,6 +49,7 @@ secrets:
   aiotJwtSecret: ""
   aiotInternalToken: ""
   aiotEmqxWebhookSecret: ""
+  aiotDeviceSecretKey: ""
   grafanaAdminUser: admin
   grafanaAdminPassword: ""
 

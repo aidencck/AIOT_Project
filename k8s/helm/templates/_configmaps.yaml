@@ -11,6 +11,7 @@ data:
   AIOT_CROSS_SERVICE_RETRY_BACKOFF_MS: {{ .Values.common.crossServiceRetryBackoffMs | quote }}
   AIOT_CROSS_SERVICE_CB_FAILURE_THRESHOLD: {{ .Values.common.crossServiceCbFailureThreshold | quote }}
   AIOT_CROSS_SERVICE_CB_OPEN_MS: {{ .Values.common.crossServiceCbOpenMs | quote }}
+  AIOT_PLATFORM_ADMIN_PHONES: {{ .Values.common.platformAdminPhones | quote }}
 ---
 apiVersion: v1
 kind: ConfigMap

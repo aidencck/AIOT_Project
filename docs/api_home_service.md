@@ -1,3 +1,10 @@
+---
+status: active
+owner: architecture
+fact_source: code
+updated_at: 2026-12-22
+---
+
 # AIoT Home Service API 文档
 
 该服务主要处理 `空间与用户域` 的相关业务，包含用户鉴权、家庭管理、房间拓扑管理及基于 RBAC 的成员权限控制。
