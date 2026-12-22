@@ -70,7 +70,7 @@
         <!-- Maven Enforcer强制规则插件的版本，用于在构建前校验环境、依赖等是否符合要求 -->
         <maven.enforcer.version>3.5.0</maven.enforcer.version>
         <!-- Maven Clean清理插件的版本，负责清理项目的编译输出目录 -->
-        <maven.clean.version>3.2.0</maven.clean.version>
+        <maven.clean.version>3.5.0</maven.clean.version>
         <!-- Maven Resources资源处理插件的版本，负责将项目的资源文件复制到输出目录 -->
         <maven.resources.version>3.4.0</maven.resources.version>
         <!-- Maven Surefire单元测试插件的版本，负责执行项目的单元测试用例 -->
