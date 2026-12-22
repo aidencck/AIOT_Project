@@ -27,7 +27,7 @@ ALTER TABLE `ota_upgrade_task`  ADD COLUMN `create_by` varchar(64) DEFAULT NULL 
 ALTER TABLE `ota_upgrade_record` ADD COLUMN `create_by` varchar(64) DEFAULT NULL COMMENT '创建人(审计)' AFTER `update_time`,
                                 ADD COLUMN `update_by` varchar(64) DEFAULT NULL COMMENT '更新人(审计)' AFTER `create_by`;
 
-ALTER TABLE `device_command`    ADD COLUMN `create_by` varchar(64) DEFAULT NULL COMMENT '创建人(审计)' AFTER `update_time`,
+ALTER TABLE `device_command`    ADD COLUMN `create_by` varchar(64) DEFAULT NULL COMMENT '创建人(审计)' AFTER `updated_at`,
                                 ADD COLUMN `update_by` varchar(64) DEFAULT NULL COMMENT '更新人(审计)' AFTER `create_by`;
 
 ALTER TABLE `tenant`            ADD COLUMN `create_by` varchar(64) DEFAULT NULL COMMENT '创建人(审计)' AFTER `updated_at`,

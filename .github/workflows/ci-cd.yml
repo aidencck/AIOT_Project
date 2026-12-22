@@ -227,7 +227,9 @@ jobs:
         run: bash scripts/check_trae_baseline.sh --ci
 
       - name: Verify AI Vibe governance gates (CI mode)
-        run: bash scripts/check_vibe_gates.sh --ci --skip-baseline
+        # .trae/status_snapshot.json 被 .gitignore 忽略（运行时产物）→ CI 检出缺失，
+        # 先 --refresh 由 gen_status_snapshot.sh 重生成，再按结构性合法断言。
+        run: bash scripts/check_vibe_gates.sh --ci --skip-baseline --refresh
 
       - name: Verify Agent definition spec (frontmatter / tools / registry)
         run: bash scripts/check_agent_spec.sh
@@ -342,7 +344,7 @@ jobs:
         run: bash scripts/check_layering.sh
 
       - name: Dependency vulnerability scan with Trivy
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -707,12 +709,15 @@ jobs:
           import sys
 
           root = Path(".")
+          # 内部令牌 / EMQX Webhook 密钥经 compose env_file 注入容器（部署期 SSOT = 环境变量样例
+          # compose/env/<env>/.env.example）；docker-compose.yml 仅须接线 env_file（runtime.env）。
           checks = [
               ("aiot-device-service/src/main/resources/application.yml", "aiot.internal.token"),
               ("aiot-auth-service/src/main/resources/application.yml", "aiot.internal.token"),
               ("aiot-home-service/src/main/resources/application.yml", "aiot.internal.token"),
-              ("docker-compose.yml", "AIOT_INTERNAL_TOKEN"),
-              ("docker-compose.yml", "AIOT_EMQX_WEBHOOK_SECRET"),
+              ("compose/env/dev/.env.example", "AIOT_INTERNAL_TOKEN"),
+              ("compose/env/dev/.env.example", "AIOT_EMQX_WEBHOOK_SECRET"),
+              ("docker-compose.yml", "runtime.env"),
           ]
 
           failed = []
@@ -786,13 +791,18 @@ jobs:
 
               pom_text = pom.read_text(encoding="utf-8")
               app_text = app.read_text(encoding="utf-8")
+              # 可观测配置中央化于 aiot-common/application-common.yml，各模块 application.yml
+              # 经 spring.config.import 引入 → token 校验须对「模块配置 + common 配置」合并文本执行。
+              common = root / "aiot-common/src/main/resources/application-common.yml"
+              common_text = common.read_text(encoding="utf-8") if common.exists() else ""
+              effective_text = app_text + "\n" + common_text
 
               for dep in required_dependencies:
                   if dep not in pom_text:
                       failed.append(f"{module}: missing dependency {dep}")
 
               for token in required_config_tokens:
-                  if token not in app_text:
+                  if token not in effective_text:
                       failed.append(f"{module}: missing config token `{token}`")
 
               if "/actuator/prometheus" in app_text:
