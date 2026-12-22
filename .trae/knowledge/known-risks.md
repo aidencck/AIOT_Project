@@ -32,6 +32,7 @@
 | R1 | AI 推理上下文「空壳化」：缺 recentEvents，小模型收敛到默认安全值（置信度 0.8） | 1.5b 模型证据不足时输出退化 | 数据面门禁：上下文完整度 <4/8 时拒绝调 LLM，保持确定性兜底（`AiDiagnosisService.isSceneContextMatched`/`contextCompletenessScore`）；根因数据维度仍缺，见 R3 | 已缓解 |
 | R2 | Redis Stream 积压（9.8w 条），诊断时效失效 | Stream backlog 实测 | 建立消费者积压监控 + 治理：`StreamBacklogMetrics`(PEL 口径修正) + `StreamBacklogMigrationGate`(XCLAIM 迁移) + `StreamRetentionTrimmer`(XTRIM MAXLEN) + Prometheus 告警 | 已落地（2026-09，编译通过） |
 | R3 | 数据维度覆盖率 <0.1%（room_id/gateway_id/firmware），AI 缺业务维度 | 覆盖率实测 | L2 数据工程补全：Flyway `V1_1_6/1_1_7/1_1_8` + `V1_0_6` 回填 room/firmware/gateway 维度 | 已落地（2026-09，迁移已应用 + 确定性种子回填验证，room/firmware/gateway 覆盖率均 100% ≥ 0.9） |
+| R6 | 设备影子 key 前缀随 TenantContext 分裂：HTTP 侧写 desired 带租户前缀、Stream 消费者写 reported 无租户前缀 → 同设备读写 key 不一致，reported 永不收敛（阻断指令下发闭环正确性） | 修复前实测设备 `2135376676631748609` 两套 key 并存：`aiot:platform:device:shadow:desired:{id}` ↔ `aiot:device:shadow:reported:{id}`；压测 shadow_converged_rate=0 → 修复后同脚本 shadow_converged_rate=1.0000（1000 台并发，p95=342.847ms） | 新增 `RedisUtils.buildGlobalKey`（恒定旧格式、不参与租户前缀），`DeviceShadowServiceImpl` 影子状态/版本/meta 与 `DeviceServiceImpl.cleanShadowKeys` 统一走全局 Key 口径；回归测试 `DeviceShadowServiceImplTest#updateReportedShadow_shouldUseGlobalKeyNotTenantScopedKey` + 重跑 `scripts/test_command_loop_concurrency.sh` 断言 shadow_converged_rate≥0.99 | 已修复（2026-12-22，新增 `RedisUtils.buildGlobalKey`，影子读写/清理统一全局键口径；单测 10/10 + 5/5 全绿；千级并发压测 shadow_converged_rate=1.0000） |
 
 ## 中优先级（P1，稳定性/性能）
 | # | 风险 | 证据 | 止损动作 | 状态 |
@@ -46,14 +47,14 @@
 
 | # | 风险 | 证据 | 止损动作 | 状态 |
 |---|---|---|---|---|
-| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛） | 无 downlink 事件 / 无 ack 契约 / `CommandReq` 死代码 | W2.0 冻结 ack 契约 + W2.2 建 `device_command` 表与端到端 IT | 已落地（2026-12-22，W2.0 冻结 `edge/contracts/device_command.schema.json` + W2.2 `V1_1_10__device_command_loop.sql` 建表 + `DeviceCommandServiceImpl`(desired→`COMMAND_DISPATCH`→`COMMAND_ACK`→ACKED→reported 回写) + 端到端 IT `DeviceCommandLoopIntegrationTest`） |
+| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛） | 无 downlink 事件 / 无 ack 契约 / `CommandReq` 死代码 | W2.0 冻结 ack 契约 + W2.2 建 `device_command` 表与端到端 IT | 已落地（2026-12-22，W2.0 冻结 `edge/contracts/device_command.schema.json` + W2.2 `V1_1_10__device_command_loop.sql` 建表 + `DeviceCommandServiceImpl`(desired→`COMMAND_DISPATCH`→`COMMAND_ACK`→ACKED→reported 回写) + 端到端 IT `DeviceCommandLoopIntegrationTest`）；**残余缺口**：AC-4.3 千级并发 E2E 未产出 + 多租户键前缀不一致致 reported 不收敛 → 见 R6 |
 | D2 | auth↔home 账号域归属不清（账号实落 home-service） | architecture-map 称 auth=账号/JWT，实落 home | W1.1 出 ADR-001（迁 auth 或更名对齐） | 待处理 |
 | D3 | shadow-service 归属不清（影子状态机现在 device-service） | shadow-service 无影子读写落点 | W1.2 出 ADR-002 + W2.1 shadow 归位 | 待处理 |
 | D4 | 多租户缺失（无 tenant 表 / 无 tenant_id） | 16 表无 tenant；JWT 无 tenant claim | W2.4 一次性设计 tenant + 全表 tenant_id + 越权测试=0 | 已落地（2026-12-22，ADR-0004；一次性迁移 `aiot_cloud/V1_1_13__multi_tenant.sql` + `aiot_home/V1_0_7__multi_tenant.sql` 建 `tenant` 表 + 全表 `tenant_id`；JWT `tenant_id` claim + 网关 `X-Tenant-Id` 透传 + `TenantLineInnerInterceptor` SQL 层强制；越权回归 `TenantIsolationInterceptorTest` 全绿） |
 | D5 | 遥测持久化/事件分流缺失（device-event 混入遥测） | 无 `aiot:stream:telemetry` 独立流 / 无时序表 | W2.3 遥测独立流 + 时序表 + rule-engine 按 type 分流 | 已落地（2026-12-22，`V1_1_12__telemetry_persistence.sql` 建 `device_telemetry` 时序表 + `aiot:stream:telemetry` 独立流(`TelemetryStreamSubscriber`) + `DataParserServiceImpl` 按 `eventType` 分流 + rule-engine `TelemetryEventSubscriber` 按 type 消费） |
 | D6 | 前端测试覆盖不足（12 视图无组件测试） | 前端门禁仅 4 测试文件（22 tests） | W3.1 补 12 视图 ≥60% 行覆盖并纳入 CI 硬门禁 | 待处理 |
 | D7 | 文档与代码不一致（成熟度列/状态列/PROJECT_STATUS） | rule-engine 成熟度曾三源互斥；PROJECT_STATUS 称已设计 tenant 表 | W0.2 漂移门禁（成熟度/服务表/README 已对齐）+ W4.1 全量文档对齐 | 待处理 |
-| D8 | 缺失模块（告警通知服务 / 时序查询 BFF） | 告警仅到 Alertmanager，无到人通知落点 | W3.2 按经营决策二选一（可延后/不做） | 待处理 |
+| D8 | 缺失模块（时序查询 BFF；告警通知服务已于 2026-12-22 落地 aiot-rule-engine/notify 企业微信通道） | 告警到人已落地；时序查询 BFF 未落地 | W3.2 按经营决策二选一（可延后/不做） | 待处理 |
 
 ## 治理过程风险（Vibe 编排观测）
 
@@ -63,6 +64,7 @@
 |---|---|---|---|---|
 | G1 | 共享工作区存在**并发写**（违反 `.cursorrules` §9 / AGENTS.md §7「多任务并行须独立 git worktree」），导致门禁结果与文件内容抖动 | ① 同一 `gates.json` 两次读取间 `struct_debt.negative_test.cmd` 由 `check_gate_selftest.sh struct_debt` 变为 `vibe_metrics.sh --assert`；② `check_gate_selftest.sh` 的 `IMPLEMENTED` 已含 `rule_mirror` 但 `run_dim` 无对应 case（**半应用写入**）；③ 工作区含非本任务来源的 M 文件：`aiot-device-service/DeviceServiceImpl.java`、`aiot-rule-engine/RuleLifecycleService.java`、`aiot-common/DeviceEventType.java`、`aiot-shadow-service/DeviceEventSubscriber.java` | 本任务收敛后统一以独立 `git worktree` 隔离；写前记录 mtime 快照、写后校验；门禁结论须**连跑两次一致**方采信 | 观察 |
 | G2 | 治理资产**冗余熵增**：① 同一治理指标（`governance_landing_ratio` / `capability_closure_rate` 等）在多份文档**手写复述**，随轮次漂移（如 `11/13≈0.846` 与实测 13/15 不一致）；② 三份并行治理清单（WBS / OP / T）碎片化，无唯一入口；③ 未跟踪游离资产散落根目录（研究稿 / 残留图片） | 本轮实测：口径冗余 7 处（agent-spec 2 / PRODUCT_STRENGTH 3 / WBS 2）；游离文件 3 项（`VIBECODING_STATE_OF_ART_2026.md`、`wiki-auth-qr.png`、`docs/prototypes/`） | 口径单源：文档数值一律指向 `.trae/status_snapshot.json`（禁手写复述）；计划清单收敛至 WBS §6/§8 唯一台账（OP/T 仅留痕）；游离资产归档 `.trae/documents/` 并登记 `sources/INDEX.md` | 已收敛（2026-12-22） |
+| G3 | **宿主层 harness 违反 lethal trifecta**：Trae 宿主 `~/.trae/permission/global.json` 同时具备三要素——① 私密数据：`resourceAuthorization.filesystem.readWrite` 含 `/Users/aiden/.ssh`（私钥可写）；② 不可信内容：`customProfiles.approval.network.default="allow"` + `rules.mcpRules={}`（无默认策略）；③ 对外通信：`curl *`/`git *`/`ssh-keygen *`/`bash *`=`allow@host`。放大器：`shellFileProtection=false` + `deleteToolApproval=false` + `mv *`=`allow@host`（解释 G1 并发「搬走」交付物）。**这是本项目 vibe coding 落地的最大暴露面**（项目层治理正确，风险在宿主层） | 实测 `~/.trae/permission/global.json`（一次性对照 SOTA 报告约束③「三要素永不同时出现」）；取证见 `.trae/documents/aiot-trae-vibe-landability-assessment.md` §2.3 | H-1 断数据面（`/Users/aiden/.ssh` 移出 `readWrite` → 移入 `readOnly`）+ H-2 deny-first 密钥路径 + H-3 危险命令降级（移除 `curl *`/`ssh-keygen *`/`bash *`/`mv *` 白名单，回落宿主默认）+ H-4 `approval.sceneRules` 硬化（`shellFileProtection`/`deleteToolApproval`/`mcpToolApproval`=true）；机械守护 = `scripts/check_host_harness.sh`（HF1–HF4，阈值 SSOT=`gates.json → host_harness`），CI 接入 `trae-memory-baseline` | 已修复（2026-12-22，`check_host_harness.sh`=SAFE 4/4） |
 
 ## 教训（Lessons Learned）
 1. 小模型在上下文证据不足时输出收敛到默认安全值 → 必须在数据面解决，而非调 prompt。

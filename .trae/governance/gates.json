@@ -86,8 +86,14 @@
         "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
       { "id": "capability_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_capability_closure.sh（能力注册表 closed ⟺ PROJECT_STATUS 任务全勾 ∧ evidence 可达 ∧ matrix 状态=current） + CI capability-closure-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh capability_closure", "expect_rc": 1, "runnable": true } },
-      { "id": "api_doc", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_api_manifest.py --check + check_api_doc_drift.sh(GHOST/COVERAGE/STALE) + CI doc-code-drift-guard",
-        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_doc", "expect_rc": 1, "runnable": true } }
+      { "id": "api_doc", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_api_manifest.py --check + check_api_doc_drift.sh(GHOST/COVERAGE/STALE/METHOD) + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_doc", "expect_rc": 1, "runnable": true } },
+      { "id": "api_route", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_api_route_coverage.sh(UNROUTED/DEAD_ROUTE/INTERNAL_EXPOSED) + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_route", "expect_rc": 1, "runnable": true } },
+      { "id": "api_error_code", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_error_codes.py --check + check_error_code_doc.sh + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_error_code", "expect_rc": 1, "runnable": true } },
+      { "id": "user_task_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_user_task_closure.sh（用户任务注册表 entry 可达 ∧ evidence 可达 ∧ status 自洽 ∧ must_have 能力锚定 ∧ 非内部端点全覆盖） + CI user-task-closure-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh user_task_closure", "expect_rc": 1, "runnable": true } }
     ]
   },
   "drift": {
@@ -132,7 +138,31 @@
       "legacy_docs": ["docs/ddd_and_api_contract.md"],
       "min_coverage": 1.0,
       "ghost_allowlist": [],
-      "metric_field": "api_doc_drift"
+      "method_dim_enabled": true,
+      "method_allowlist": [],
+      "metric_field": "api_doc_drift",
+      "_api_method_comment": "METHOD 维（api_doc 方法级升维）：check_api_doc_drift.sh 解析文档中形如 `| <METHOD> | \\`/path\\` |` 的表格行，对「文档声明的 (METHOD, path)」与 manifest 的 (http_method, path) 比对；同一 path 若文档 method 与 manifest 不一致 → 判 METHOD_MISMATCH → rc=1，除非命中 method_allowlist。仅对能在 manifest 按 path 精确匹配的行判定；含 `*` 的通配路径与未匹配 path 交由既有 GHOST 维处理，避免重复判定。method_dim_enabled=false 可整体关停该维。"
+    },
+    "api_route": {
+      "gateway_config": "aiot-gateway/src/main/resources/application.yml",
+      "manifest": "scripts/lib/api_endpoints.json",
+      "internal_prefix": "/api/v1/internal/",
+      "unrouted_allowlist": ["/api/v1/mqtt/**"],
+      "dead_route_allowlist": ["/api/v1/auth/**"],
+      "metric_field": "api_route_drift",
+      "_comment": "API 路由覆盖门禁口径 SSOT：scripts/check_api_route_coverage.sh 参照本段解析 gateway_config 的 spring.cloud.gateway.routes predicates（Path=...），与 manifest 端点做双向比对，禁止在脚本内硬编码路径/allowlist。三维判据：①UNROUTED 非内部端点（非 internal_prefix 前缀）无任何谓词 base 命中（base=谓词段去 `/**` 前缀化）→ rc=1，除非命中 unrouted_allowlist；②DEAD_ROUTE `/api/` 开头的谓词段其下无任何 manifest 端点 → rc=1，除非命中 dead_route_allowlist；③INTERNAL_EXPOSED internal_prefix 被任一谓词 base 命中 → rc=1（安全边界：内部接口绝不可经网关对外路由）。",
+      "_allowlist_reason": {
+        "unrouted": {"/api/v1/mqtt/**": "mqtt-adapter 为设备入站通道（MqttIngressController 内部调用，鉴权后由网关白名单外直连），有意不经网关对外路由"},
+        "dead_route": {"/api/v1/auth/**": "auth-service 现无 /api/v1/auth/* 端点（仅 /api/v1/emqx/* 回调）；该谓词为历史遗留，保留待后续登录端点落地，属有意保留的已知死路由"}
+      }
+    },
+    "api_error_code": {
+      "ssot": "aiot-common/src/main/java/com/aiot/common/api/ResultCode.java",
+      "doc": "docs/api_error_codes.md",
+      "generator": "scripts/gen_error_codes.py",
+      "check_script": "scripts/check_error_code_doc.sh",
+      "metric_field": "api_error_code_drift",
+      "_comment": "错误码目录↔代码漂移门禁口径 SSOT：scripts/check_error_code_doc.sh 内部调用 scripts/gen_error_codes.py --check，比对由 ResultCode.java（SSOT）派生的 docs/api_error_codes.md 表格与文档现状，漂移即 rc=1，禁止在脚本内硬编码路径/阈值。docs/api_error_codes.md 的表格区由生成器**重写生成**（禁手改），frontmatter/标题/说明块原样保留。错误码域段规约（传输语义码 code<1000 / 业务域码 code≥40000、3 位语义族前缀 + 2 位域内序号）见 docs/adr/0012-api-error-code-allocation.md，其可执行投影见 aiot-common 的 ResultCodeTest。"
     }
   },
   "risk_register": {
@@ -158,6 +188,22 @@
     "metric_field": "capability_closure_rate",
     "gate_script": "scripts/check_capability_closure.sh",
     "ci_job": "capability-closure-guard"
+  },
+  "user_task_closure": {
+    "_comment": "用户任务维度补齐：用户任务闭环门禁口径 SSOT。scripts/check_user_task_closure.sh 参照本段读取用户任务注册表、能力注册表与端点 manifest，禁止在脚本内硬编码路径/枚举/前缀。判据 T0 SCHEMA（必备字段 + domain/status/entry.kind 枚举）/ T1 EVIDENCE（test_file|script|doc 文件存在，ci_job 于 ci-cd.yml 存在）/ T2 ENTRY（ui 文件存在；api `METHOD /path` 在 api_endpoints.json）/ T3 STATUS（complete⟹evidence≥1 ∧ entry 可达；partial⟹evidence≥1 ∧ gap；open/missing⟹gap；frozen⟹frozen_ref 命中 planned=true 能力或存在 ADR）/ T4 COVERAGE（must_have 能力被 ≥1 任务锚定）/ T5 ORPHAN（非内部端点被 ≥1 任务覆盖）。度量 user_task_completion_rate = status=complete 任务数 / 非 frozen 任务数（落 status_snapshot.json）。与 capability_closure 同级正交：能力=产品可交付单元，用户任务=用户可完成动作。",
+    "register": ".trae/governance/user-task-register.json",
+    "capability_register": ".trae/governance/capability-register.json",
+    "endpoints": "scripts/lib/api_endpoints.json",
+    "internal_prefix": "/api/v1/internal/",
+    "ci_file": ".github/workflows/ci-cd.yml",
+    "required_fields": ["id", "name", "role", "domain", "entry", "status", "capability", "evidence"],
+    "domains": ["device", "home", "account", "command", "rule", "alert", "telemetry", "ai", "ops"],
+    "statuses": ["complete", "partial", "open", "missing", "frozen"],
+    "evidence_kinds": ["test_file", "script", "ci_job", "doc"],
+    "planned_field": "planned",
+    "metric_field": "user_task_completion_rate",
+    "gate_script": "scripts/check_user_task_closure.sh",
+    "ci_job": "user-task-closure-guard"
   },
   "gate_first": {
     "_comment": "W0.6 门禁先行规则口径 SSOT：scripts/check_gate_first.sh 参照本段识别治理类变更并校验「谓词+门禁脚本+度量字段」三件套声明块。纪律正文见 .trae/checklists/GATE_FIRST.md。",
@@ -225,5 +271,22 @@
     "metric_field": "adr_coverage",
     "gate_script": "scripts/check_adr_gate.sh",
     "ci_job": "governance-gate-first"
+  },
+  "host_harness": {
+    "_comment": "宿主层 Harness 安全审计口径 SSOT（治 known-risks G3）：scripts/check_host_harness.sh 参照本段审计 Trae 宿主 ~/.trae/permission/global.json 是否满足 SOTA 报告约束③『lethal trifecta 三要素（私密数据 + 不可信内容 + 对外通信）永不同时出现』，并收敛危险命令白名单与场景审批（sceneRules 硬化，含 MCP 工具审批）。禁止在脚本内硬编码路径/命令词表。宿主配置缺失（CI runner 无 ~/.trae）或 --ci 时跳过。属治理自省（报告层），metric_field=host_harness_safety。",
+    "profile_file": "~/.trae/permission/global.json",
+    "private_paths": ["/Users/aiden/.ssh", ".ssh", ".aws", ".kube", ".gnupg", "id_rsa", "id_ed25519", ".env", "secrets"],
+    "egress_commands": ["curl *", "wget *", "ssh *", "scp *", "rsync *", "nc *", "telnet *", "ssh-keygen *", "git *", "bash *"],
+    "dangerous_allow_commands": ["curl *", "ssh-keygen *", "bash *", "mv *"],
+    "scene_rules_required": {
+      "commandAstDangerChecker": true,
+      "shellFileProtection": true,
+      "deleteToolApproval": true,
+      "mcpToolApproval": true
+    },
+    "metric_field": "host_harness_safety",
+    "gate_script": "scripts/check_host_harness.sh",
+    "ci_job": "trae-memory-baseline",
+    "negative_test": { "cmd": "bash scripts/check_host_harness.sh", "expect_rc": 1, "runnable": false, "reason": "把 /Users/aiden/.ssh 加回 global.json 的 resourceAuthorization.filesystem.readWrite → check_host_harness.sh 应 rc=1（手动可复现）" }
   }
 }

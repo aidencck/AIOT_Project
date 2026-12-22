@@ -5,6 +5,11 @@ on:
     branches: [ "main", "master" ]
   pull_request:
     branches: [ "main", "master" ]
+  # nightly-baseline 稳定性能基线：每日 02:00 UTC（= 北京时间 10:00）定时跑
+  schedule:
+    - cron: '0 2 * * *'
+  # 支持手动触发（首次建基线或复验）
+  workflow_dispatch:
 
 concurrency:
   group: ci-cd-${{ github.ref }}
@@ -160,6 +165,12 @@ jobs:
       - name: Verify api contract doc drift (manifest ghost / coverage / stale)
         run: bash scripts/check_api_doc_drift.sh
 
+      - name: Verify gateway route coverage (unrouted / dead-route / internal-exposed)
+        run: bash scripts/check_api_route_coverage.sh
+
+      - name: Verify error code doc projection
+        run: bash scripts/check_error_code_doc.sh
+
       - name: Verify risk register consistency (status lexicon / struct_debt)
         run: bash scripts/check_risk_register.sh
 
@@ -179,6 +190,22 @@ jobs:
 
       - name: Verify product capability closure (declaration ↔ task anchor ↔ evidence)
         run: bash scripts/check_capability_closure.sh
+
+  user-task-closure-guard:
+    name: User Task Closure Guard
+    runs-on: ubuntu-latest
+    # 三层解耦（用户任务阻断层）：用户任务闭环门禁校验「用户任务注册表 entry 可达（前端视图 /
+    # 路由 / 后端端点）∧ evidence 可达（测试脚本 / CI job / 文档）∧ status 自洽（complete⟹
+    # 证据+入口；open/missing⟹gap；frozen⟹依据）∧ must_have 能力被锚定 ∧ 非内部端点全覆盖」，
+    # 属用户可完成动作的真实性判据 → 保持阻断，治『有后端无前端入口 / 有入口无结果回执（开环）/
+    # AC 勾选与实现不符』。任务 SSOT 见 .trae/governance/user-task-register.json；口径 SSOT 见
+    # .trae/governance/gates.json → user_task_closure。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify user task closure (entry ↔ evidence ↔ status ↔ coverage)
+        run: bash scripts/check_user_task_closure.sh
 
   trae-memory-baseline:
     name: Trae Memory & Baseline Guard
@@ -204,6 +231,9 @@ jobs:
 
       - name: Verify Agent definition spec (frontmatter / tools / registry)
         run: bash scripts/check_agent_spec.sh
+
+      - name: Verify host harness safety (CI mode)
+        run: bash scripts/check_host_harness.sh --ci
 
       - name: Verify Trae memory health snapshot (CI mode)
         run: bash scripts/check_memory_health.sh --ci
@@ -1222,6 +1252,113 @@ jobs:
           EMQX_API_USER: admin
         run: |
           docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v --remove-orphans || true
+
+  perf-baseline:
+    name: Perf Baseline (nightly)
+    needs: detect-changes
+    # 仅在定时/手动触发时运行：压测需起完整栈（含服务构建）且耗时较长，不进 PR 关键路径；
+    # 产出的 nightly-baseline 压测证据是 A08「稳定性验收」的唯一机读来源。
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    # Flyway 迁移配置：aiot-auth-service 依赖 aiot_cloud，aiot-home-service 依赖 aiot_home，二者都需先建表。
+    env:
+      FLYWAY_AIOT_CLOUD_URL: jdbc:mysql://127.0.0.1:3306/aiot_cloud?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      FLYWAY_AIOT_CLOUD_USER: root
+      FLYWAY_AIOT_HOME_URL: jdbc:mysql://127.0.0.1:3306/aiot_home?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      FLYWAY_AIOT_HOME_USER: root
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Generate ephemeral perf secrets
+        run: |
+          # 每次 run 随机生成，杜绝可预测凭据（JWT 需 ≥32 字节 → openssl rand -hex 32）
+          {
+            echo "MYSQL_PASSWORD=$(openssl rand -hex 16)"
+            echo "EMQX_API_PASSWORD=$(openssl rand -hex 16)"
+            echo "EMQX_API_USER=admin"
+            echo "AIOT_INTERNAL_TOKEN=$(openssl rand -hex 16)"
+            echo "AIOT_EMQX_WEBHOOK_SECRET=$(openssl rand -hex 16)"
+            echo "AIOT_JWT_SECRET=$(openssl rand -hex 32)"
+            echo "AIOT_DEVICE_SECRET_KEY=$(openssl rand -hex 32)"
+            echo "AIOT_ENV=dev"
+          } >> "${GITHUB_ENV}"
+
+      - name: Build service jars (perf target services)
+        run: mvn -B -T 1C -pl aiot-auth-service,aiot-device-service,aiot-home-service,aiot-db-migrator -am -DskipTests -Djacoco.skip=true clean package
+
+      - name: Start infra (mysql/redis/emqx/nacos)
+        run: docker compose -f docker-compose.yml up -d mysql redis emqx nacos
+
+      - name: Wait for infra readiness
+        run: |
+          for _ in $(seq 1 60); do
+            if docker exec aiot-mysql mysqladmin ping -h localhost -uroot -p"${MYSQL_PASSWORD}" --silent \
+              && docker exec aiot-redis redis-cli ping | grep -q PONG; then
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose -f docker-compose.yml ps
+          exit 1
+
+      - name: Apply Flyway migrations (aiot_cloud + aiot_home)
+        run: |
+          export FLYWAY_AIOT_CLOUD_PASSWORD="${MYSQL_PASSWORD}"
+          export FLYWAY_AIOT_HOME_PASSWORD="${MYSQL_PASSWORD}"
+          mvn -B -pl aiot-db-migrator -P aiot-cloud -Dflyway.ignoreMigrationPatterns='*:pending' flyway:validate flyway:migrate
+          mvn -B -pl aiot-db-migrator -P aiot-home -Dflyway.ignoreMigrationPatterns='*:pending' flyway:validate flyway:migrate
+
+      # base compose 下 aiot-auth-service depends_on aiot-device-service → aiot-home-service，级联拉起三服务。
+      - name: Start service stack (auth + device + home)
+        env:
+          EMQX_API_USER: admin
+        run: docker compose -f docker-compose.yml up -d --build aiot-auth-service
+
+      - name: Wait for auth readiness
+        run: |
+          for _ in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8082/actuator/health/readiness >/dev/null; then
+              exit 0
+            fi
+            sleep 3
+          done
+          docker compose -f docker-compose.yml ps
+          docker compose -f docker-compose.yml logs --tail 200 aiot-auth-service
+          exit 1
+
+      # 一键复现脚本与本地同口径：打负载 → 落盘报告 → assert_perf_gate.py 断言（阈值 SSOT 不在此处）。
+      - name: Run nightly-baseline perf and assert gate
+        env:
+          PERF_BASE_URL: http://127.0.0.1:8082
+        run: bash scripts/perf/run_nightly_baseline.sh nightly-baseline 20000 200 5000
+
+      - name: Capture perf diagnostics
+        if: always()
+        run: |
+          mkdir -p scripts/.release_state/perf/diagnostics
+          docker compose -f docker-compose.yml ps > scripts/.release_state/perf/diagnostics/docker-compose.ps.txt 2>&1 || true
+          docker compose -f docker-compose.yml logs --tail 300 aiot-auth-service aiot-device-service > scripts/.release_state/perf/diagnostics/services.log 2>&1 || true
+
+      - name: Upload perf evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-baseline-evidence
+          path: scripts/.release_state/perf/**
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Stop stack
+        if: always()
+        run: docker compose -f docker-compose.yml down -v --remove-orphans || true
 
   deploy:
     name: Deploy to Server

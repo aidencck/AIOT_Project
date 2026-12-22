@@ -57,6 +57,8 @@
 | 治理任务台账（唯一入口） | `.trae/documents/aiot-ai-coding-wbs.md` | 治理任务**合并验收台账**（W0–W9 批次 + D1–D8 结构缺口 + OP/T 子清单收敛；§6 验收总表 / §8 变更记录） | 治理任务/门禁变更 |
 | 治理子清单（已收敛留痕） | `.trae/documents/aiot-vibe-best-practices-tasklist.md`、`.trae/documents/aiot-agent-spec-remediation-tasklist.md` | OP-1~OP-11 / T1~T8 **变更留痕**（结论已并入 WBS §6/§8，不再独立维护状态） | 子清单变更 |
 | Vibe Coding 业界研究（归档素材） | `.trae/documents/aiot-vibecoding-state-of-art-2026.md` | 2026 Vibe Coding 现状/最佳实践调研（归档，非治理根） | 调研更新 |
+| Trae 落地判定评估（归档素材） | `.trae/documents/aiot-trae-vibe-landability-assessment.md` | SOTA 报告拆解 + Trae 落地判定 + 改造清单 H-1~H-6（归档，非治理根） | 评估口径变更 |
+| 宿主 Harness 审计门禁 | `scripts/check_host_harness.sh` | 审 Trae 宿主 `~/.trae/permission/global.json` 的 lethal trifecta / 危险命令白名单 / mcpRules 默认策略（HF1–HF3；阈值 SSOT=`gates.json → host_harness`，`--ci` 无 `~/.trae` 时跳过） | 宿主配置口径变更 |
 
 ## 外部来源（优先级 P2）
 
