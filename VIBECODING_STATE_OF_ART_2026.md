@@ -221,6 +221,49 @@ DORA 引用 Nyquist 稳定判据：**控制系统必须以至少 2 倍于被控�
 
 ---
 
+## 9. 项目实战：本仓库失效模式 Playbook（Session 沉淀）
+
+> 来源：AIOT Cloud `2026-12-22` 指令下发闭环 P0 修复会话（含运行时证据再生）。每条 = 「失效模式 / 触发场景 / 硬数据现象 / 根因 / 开发前预防 / 机械锚点」，均为**本仓库真实复现**，非通识建议。**用法：开发前扫一遍 §9.2，把问题挡在编码之前。**
+
+### 9.1 失效模式总表
+
+| # | 失效模式 | 触发场景 | 硬数据现象 | 根因 | 开发前预防（Pre-flight） | 机械锚点 |
+|---|---|---|---|---|---|---|
+| **F1** | **Redis Key 前缀分裂**（全局唯一实体被租户维度键污染） | 同一实体既经「有租户的 HTTP 路径」写、又经「无租户的 Stream/后台消费」读 | 同设备两套 key 并存：`aiot:{tenant}:device:shadow:desired:{id}` ↔ `aiot:device:shadow:reported:{id}`；影子收敛率 **0.0000** | 键构造只有 `buildKey`（参与租户前缀），被误用于「全局唯一实体状态」 | 键分两类：`buildKey`=租户维度缓存、`buildGlobalKey`=全局唯一实体状态；跨「租户/非租户」双路径读写的实体一律用全局键 | `RedisUtilsTenantKeyTest`、`DeviceShadowServiceImplTest#updateReportedShadow_shouldUseGlobalKeyNotTenantScopedKey`、`scripts/test_command_loop_concurrency.sh`（断言 `shadow_converged_rate≥0.99`） |
+| **F2** | **本地镜像 tag 与 registry 同名** | 热替换容器后仍跑远端旧码 | 容器 image=`ghcr.io/...:main`（旧码），重跑压测仍 failed | 本地 build 打了同名 `:main`，未校验「运行 digest == 构建产物」 | 取运行时证据前先断言运行镜像 digest；变更文档显式标注「本地同名 tag 会被 `compose pull` 覆盖回退」 | `docker inspect <c> --format '{{.Image}}'` 对比 `docker images <ref>` digest |
+| **F3** | **重建容器丢外部注入密钥** | 单服务 `--no-deps` 重建 | `aiot.security.jwt.secret` 绑定为空 → `APPLICATION FAILED TO START` | `compose/env/<env>/runtime.env` 用 `${AIOT_JWT_SECRET}` 自引用，真值由 shell/CI 注入，非文件内 | 重建前复现原注入源（从同栈健康容器 `docker inspect` 抽密钥 / 用同一 `--env-file`） | Spring `@ConfigurationProperties` fail-fast（`must not be blank`） |
+| **F4** | **「Started」≠ 部署成功** | compose 重建单服务 | 报 `Container Started` 后随即 `Exited (1)` | 只看 compose 输出，未验 readiness | 唯一判据 = readiness 端点 2xx + 端口就绪；轮询后二次 `docker ps` 校验真实状态 | `verify::health_poll` / `./aiotctl verify <env>` |
+| **F5** | **证据文件被 gitignore** | 能力闭环 evidence 指向运行时产物 | evidence 文件在 CI fresh checkout 不存在 → C4 失败 | `artifacts/**` 被 `.gitignore` 忽略 | evidence 只挂**耐久资产**（脚本/源码/契约/迁移/CI job），运行时报告仅现场留存 | `check_capability_closure.sh` C4 EVIDENCE |
+| **F6** | **能力状态被并发任务反向漂移** | 并行任务发现真实缺陷 → 能力回退 partial | `capability_closure_rate` 1.0 → 0.75 | 三源（register / PROJECT_STATUS / matrix）未同步 | 能力状态变更必同步三源；此属「正确否证」非缺陷，须**修复根因后再置 closed** | `check_capability_closure.sh` C3/C5/C6 |
+| **F7** | **多任务共享工作区** | 并行 agent 同时改同仓库 | 64+ 文件在途叠加，易互相覆盖 | 未用独立 worktree | 并行任务 >1 时每任务独立 `git worktree` | AGENTS.md §7 |
+| **F8** | **模糊门禁** | 写「趋势 / 大概 / 酌情」类判据 | 判据不可判定 → 可绕过 | 规则无机械锚点 | 每条规则须「谓词 + 门禁脚本 + 度量字段 + 失效判据」四件套 | `check_gate_first.sh`、`vibe_ssot.fuzzy_scan` |
+| **F9** | **latent 全局键被租户前缀污染**（auth-service 吊销/凭证键） | 设备/身份域「全局唯一实体」状态键经租户感知 `buildKey` 写、EMQX 认证读侧无前缀 | 吊销写侧带租户前缀、认证读侧无前缀 → 吊销静默失效（安全 High）；当前 `revokeDeviceAccess`/`refreshDeviceAuthCache` API 休眠未激活 | 键构造误用租户感知 `buildKey` 于全局唯一实体（同 F1） | 设备/身份域「全局唯一实体」状态键一律用 `buildGlobalKey`；对休眠 API 亦须先消除 latent 键语义 | `AuthServiceImplTest#...shouldUseGlobalKeyNotTenantScopedKey`、`scripts/check_key_semantics.sh` |
+
+### 9.2 开发前 Pre-flight 清单（拿来即用）
+
+- [ ] 本变更是否引入「跨租户/非租户双路径读写同一实体」？→ 用全局键（F1）
+- [ ] 取运行时证据前，运行镜像 digest 是否 == 本工作区构建产物？（F2）
+- [ ] 单服务重建是否继承了原密钥注入源？（F3）
+- [ ] 部署判据是否 readiness 2xx（而非 compose「Started」）？（F4）
+- [ ] 能力 evidence 是否指向仓库内**耐久资产**（非 gitignore 产物）？（F5）
+- [ ] 能力状态三源（register / PROJECT_STATUS / matrix）是否已同步？（F6）
+- [ ] 并行任务是否各自独立 `git worktree`？（F7）
+- [ ] 新增规则是否带机械锚点 + 失效判据？（F8）
+- [ ] 设备/身份域「全局唯一实体」状态键是否误用租户感知 buildKey？（须用 buildGlobalKey，见 F1/R7）
+
+### 9.3 与本文其他章节的对应
+
+| 本仓库失效模式 | 对应最佳实践 / 反模式 |
+|---|---|
+| F1（Key 分裂）、F7（工作区共享） | §2.5 12-Factor「自持控制流 + 自持状态」；§3「多 agent 独立 worktree 隔离」 |
+| F2（旧镜像）、F3（丢密钥）、F4（假成功） | §2.4 马具工程（确定性护栏）；§0.3 控制论约束（验证闭环） |
+| F5（gitignore 证据）、F6（三源漂移） | §2.3 复合工程（失败即资产 → 回写门禁）；§8.1 机械化否证 |
+| F8（模糊门禁） | §4 反模式「写数据驱动的模糊门禁」 |
+
+> **一句话收敛**：本仓库的先进实践不在「生成更快」，而在**把每条踩过的坑压成机械锚点 + Pre-flight 判据**——错误从「个体经验」升格为「系统结构性不可复发」。
+
+---
+
 ## Sources
 
 **S 档 — 一手证据 / 官方标准**
