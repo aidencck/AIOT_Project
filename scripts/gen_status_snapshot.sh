@@ -37,27 +37,39 @@ if not risks_path.exists():
 
 risks_md = risks_path.read_text(encoding="utf-8")
 risks = {"P0": [], "P1": []}
-watch = []  # 「观察 / 已落地但待验证」——非待处理但需持续盯的半成品
+watch = []   # 「观察 / 已落地但待验证」——非待处理但需持续盯的半成品
+struct = []  # 结构性缺口（D 前缀）：struct_debt 北极星的原始条目
 current = "P1"
+# 结构性缺口的「已解决」状态词（任一命中即视为已消除，不计入 struct_debt）
+RESOLVED = ("已修复", "已解决", "已关闭", "已落地", "已完成")
 for line in risks_md.splitlines():
     s = line.strip()
-    # 段落标题 → 优先级（高危/高优先级=P0；中低危/中优先级=P1）
-    if s.startswith("###") and ("高危" in s or "P0" in s):
+    # 段落标题 → 优先级（高危/高优先级=P0；中低危/中优先级=P1；结构性缺口=STRUCT）
+    if s.startswith("#") and ("结构" in s or "struct_debt" in s.lower()):
+        current = "STRUCT"
+    elif s.startswith("###") and ("高危" in s or "P0" in s):
         current = "P0"
     elif s.startswith("###") and ("中低危" in s or "中优先" in s or "P1" in s):
         current = "P1"
     elif s.startswith("##") and "优先级" in s:
         current = "P0" if "P0" in s else ("P1" if "P1" in s else current)
-    # 表格行：| R1 | 风险 | 证据 | 止损 | 状态 |
+    # 表格行：| R1/D1 | 风险 | 证据 | 止损 | 状态 |
     if s.startswith("|"):
         cells = [c.strip() for c in s.strip("|").split("|")]
-        if len(cells) >= 5 and re.match(r"^[RS]\d+$", cells[0]):
+        if len(cells) >= 5 and re.match(r"^D\d+$", cells[0]):
+            rid, desc, status = cells[0], cells[1], cells[-1]
+            struct.append({"id": rid, "desc": desc, "status": status,
+                           "resolved": any(k in status for k in RESOLVED)})
+        elif len(cells) >= 5 and re.match(r"^[RS]\d+$", cells[0]):
             rid, desc, status = cells[0], cells[1], cells[-1]
             if status.startswith("待处理"):
                 risks[current].append({"id": rid, "desc": desc, "status": status})
             elif status.startswith("观察") or ("待" in status and ("验证" in status or "seed" in status.lower() or "确认" in status)):
                 watch.append({"id": rid, "desc": desc, "status": status, "priority": current})
             # 其余（已修复/已缓解/已落地且无待验证）过滤
+
+# struct_debt = 未消除的结构性缺口条目数（单调下降即结构在收敛）
+struct_debt = sum(1 for d in struct if not d["resolved"])
 
 # ---------- 2. 路线图里程碑（单一事实源：aiot-full-roadmap-plan.md）----------
 roadmap_path = root / ".trae/documents/aiot-full-roadmap-plan.md"
@@ -112,6 +124,66 @@ try:
 except Exception:
     pass
 
+# ---------- 4.5 治理维度北极星（单一事实源：gates.json governance_dimensions）----------
+# ①landing_ratio（覆盖率，F1 有效性哨兵）= {mechanized 且 negative_test 有效} / declared
+# ②depth_ratio（锚点深度，F3）= Σ权重 / Σ全量权重（anchor=code 1.0 / human 0.5）
+gov_path = root / ".trae/governance/gates.json"
+gov = {"landing_ratio": None, "depth_ratio": None, "declared": 0, "mechanized": 0,
+       "valid_mechanized": 0, "declared_ids": [], "dimensions": []}
+
+def _nt_valid(d):
+    nt = d.get("negative_test")
+    return (isinstance(nt, dict) and bool(str(nt.get("cmd", "")).strip())
+            and isinstance(nt.get("expect_rc"), int))
+
+def _anchor_weight(d):
+    return 1.0 if d.get("anchor") == "code" else 0.5
+
+try:
+    _g = json.loads(gov_path.read_text(encoding="utf-8"))
+    _dims = [d for d in _g.get("governance_dimensions", {}).get("dimensions", []) if d.get("declared")]
+    _mech = [d for d in _dims if d.get("mechanized")]
+    _eff = [d for d in _mech if _nt_valid(d)]              # F1：无有效否证动作不计入分子
+    _w_all = sum(_anchor_weight(d) for d in _dims)
+    _w_eff = sum(_anchor_weight(d) for d in _eff)
+    gov = {
+        "landing_ratio": round(len(_eff) / len(_dims), 4) if _dims else 0.0,
+        "depth_ratio": round(_w_eff / _w_all, 4) if _w_all else 0.0,
+        "declared": len(_dims),
+        "mechanized": len(_mech),
+        "valid_mechanized": len(_eff),
+        "declared_ids": sorted(d["id"] for d in _dims),    # F4：分母快照，防 declared 稀释
+        "dimensions": [{"id": d["id"], "mechanized": bool(d.get("mechanized")),
+                        "anchor": d.get("anchor"), "negative_test_ok": _nt_valid(d)} for d in _dims],
+    }
+except Exception as e:
+    print(f"[WARN] 治理维度 SSOT 读取失败（{gov_path}）：{e}", file=sys.stderr)
+
+# ---------- 4.6 ADR 计数（F4 分母防稀释：declared 增加须 ADR 增加）----------
+adr_dir = root / "docs/adr"
+adr_count = 0
+if adr_dir.exists():
+    adr_count = len([p for p in adr_dir.glob("*.md") if p.name != "0000-template.md"])
+
+# ---------- 4.7 产品能力闭环率（产品维度，结果完整性，与治理过程完整性正交）----------
+# 采集口径 SSOT = check_capability_closure.sh --json（能力注册表 closed ⟺ 任务全勾 ∧ evidence 可达 ∧ matrix=current）。
+# 仅报告不阻断（该指标属产品健康观测；门禁本体由 CI capability-closure-guard 阻断不一致）。
+cap_closure = {"available": False}
+try:
+    _r = subprocess.run(["bash", "scripts/check_capability_closure.sh", "--json"],
+                        cwd=str(root), capture_output=True, text=True, timeout=30)
+    if _r.stdout.strip():
+        _c = json.loads(_r.stdout)
+        cap_closure = {
+            "available": True,
+            "rate": _c.get("capability_closure_rate"),
+            "must_have_total": _c.get("must_have_total"),
+            "must_have_closed": _c.get("must_have_closed"),
+            "status": _c.get("status"),
+        }
+except Exception as e:
+    print(f"[WARN] 产品能力闭环率采集失败：{e}", file=sys.stderr)
+
 # ---------- 输出 ----------
 snapshot = {
     "generated_at": now.isoformat(),
@@ -120,6 +192,14 @@ snapshot = {
     "p0_risks": risks["P0"],
     "p1_risks": risks["P1"],
     "watch_risks": watch,
+    "struct_debt": struct_debt,
+    "struct_items": struct,
+    "governance_landing_ratio": gov["landing_ratio"],
+    "governance_depth_ratio": gov["depth_ratio"],
+    "governance_landing": gov,
+    "adr_count": adr_count,
+    "capability_closure_rate": cap_closure.get("rate"),
+    "capability_closure": cap_closure,
     "uncommitted_files": uncommitted_files,
     "unmerged_commits": unmerged_commits,
     "recent_commit": recent_commit,
@@ -132,5 +212,9 @@ out.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n", encodi
 print(f"[OK] 快照已生成: {out}")
 print(f"  分支: {branch} | 里程碑: {roadmap_milestone}")
 print(f"  P0 待处理: {len(risks['P0'])} 条 | P1 待处理: {len(risks['P1'])} 条 | 观察/待验证: {len(watch)} 条")
+print(f"  结构债 struct_debt: {struct_debt} 条（未消除结构缺口）")
+print(f"  治理落地度 governance_landing_ratio: {gov['landing_ratio']}（有效机械化 {gov['valid_mechanized']}/{gov['declared']} 维；mechanized {gov['mechanized']}）")
+print(f"  锚点深度 governance_depth_ratio: {gov['depth_ratio']} | ADR 数: {adr_count}")
+print(f"  产品能力闭环率 capability_closure_rate: {cap_closure.get('rate')}（must_have {cap_closure.get('must_have_closed')}/{cap_closure.get('must_have_total')}）")
 print(f"  未提交文件: {uncommitted_files} | 未合并提交: {unmerged_commits} | CI: {'可用' if ci_state['available'] else '不可用'}")
 PY

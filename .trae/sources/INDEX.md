@@ -31,15 +31,16 @@
 | 复盘模板 | `.trae/templates/RETROSPECTIVE_TEMPLATE.md` | 任务/事故/演练复盘沉淀 | 复盘 |
 | Agent 定义模板 | `.trae/templates/AGENT_TEMPLATE.md` | 新增 Agent 定义规范（frontmatter / 契约 / 工具授权边界） | 模板升级 |
 | Agent 规格门禁脚本 | `scripts/check_agent_spec.sh` | Agent frontmatter 契约 + tools 角色边界 + 注册表一致性（CI job `trae-memory-baseline`） | Agent 定义/工具边界口径变更 |
-| 链路地图 | `.trae/knowledge/architecture-map.md` | 8 服务+中间件+AI 诊断链路 | 架构变更 |
+| 链路地图 | `.trae/knowledge/architecture-map.md` | 8 服务+中间件+AI 诊断链路（§1 服务表为 AIOT-GEN 生成区） | 架构变更 |
 | 已知风险库 | `.trae/knowledge/known-risks.md` | P0/P1 风险与教训沉淀 | 复盘/事故 |
 | 基线巡检脚本 | `scripts/check_trae_baseline.sh` | 四子系统基线自动核对 | 每周巡检/CI |
 | 治理门禁脚本 | `scripts/check_vibe_gates.sh` | 根规则长度 + 快照新鲜度 + 模糊门禁（pre-commit/CI 阻断） | 门禁口径变更 |
 | 进度快照脚本 | `scripts/gen_status_snapshot.sh` | 生成 `.trae/status_snapshot.json` 供编排 Agent 感知进度 | 每轮编排启动前 |
-| 代码↔文档漂移门禁 | `scripts/check_code_doc_drift.sh` | 代码事实(services.json) vs 文档(架构地图/README)漂移=0（端口/服务表/成熟度/服务职责，D1–D4；CI job `doc-code-drift-guard`） | 端口/服务表/成熟度/职责口径变更 |
+| 代码↔文档漂移门禁 | `scripts/check_code_doc_drift.sh` | 代码事实(services.json) vs 文档(架构地图/README)漂移=0（端口/服务表/成熟度/职责/规则副本，D1–D5；CI job `doc-code-drift-guard`） | 端口/服务表/成熟度/职责/规则副本口径变更 |
+| 拓扑生成器（真理层收敛） | `scripts/gen_topology.py` | 从 `services.json`(SSOT) 派生端口副本 + `architecture-map §1`(服务/端口/职责/成熟度) + `README 项目状态`（AIOT-GEN 生成区，禁手改）；`--check` 手改即 RC=1 | 服务清单/端口/职责/成熟度变更 |
 | 风险库一致性门禁 | `scripts/check_risk_register.sh` | known-risks.md 状态列受控词表 + struct_debt 与 status_snapshot.json 一致（CI job `doc-code-drift-guard`） | 风险状态词表/结构债口径变更 |
 | 元门禁（有效性哨兵） | `scripts/check_gate_selftest.sh` | 对声明 `runnable` 的治理维度实跑否证动作（注入故障→断言门禁 RC=1→还原），防空壳门禁刷分（CI job `doc-code-drift-guard`） | 维度 runnable/anchor/negative_test 变更 |
-| 元审计清单 | `.trae/checklists/META_AUDIT.md` | 元认知+元逻辑三纪律（否证优先/名实一致/锚点诚实）与 F1–F4 修正 | 元审计纪律变更 |
+| 元审计清单 | `.trae/checklists/META_AUDIT.md` | 元认知+元逻辑三纪律（否证优先/名实一致/锚点诚实）与 F1–F5 修正 | 元审计纪律变更 |
 | 门禁先行清单 | `.trae/checklists/GATE_FIRST.md` | 治理变更三件套（谓词+门禁脚本+度量字段）纪律 | 治理流程变更 |
 | 门禁先行门禁脚本 | `scripts/check_gate_first.sh` | 治理类变更缺三件套即阻断（CI job `governance-gate-first`） | 治理 glob/声明块语法变更 |
 | ADR 留痕门禁脚本 | `scripts/check_adr_gate.sh` | 边界类变更必须有 `docs/adr/` ADR（CI job `governance-gate-first`） | ADR 口径变更 |

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-AIoT 拓扑生成器：从 scripts/lib/services.json（SSOT）派生/校验各端业务服务端口副本。
+AIoT 拓扑生成器：从 scripts/lib/services.json（SSOT）派生/校验各端业务服务副本。
 
 职责边界：
   - 业务服务端口（8 个 Java 服务）：由本生成器派生到 compose / k8s / 文档，禁止人手二次硬编码。
+  - 文档托管面（真理层收敛 / W8）：architecture-map §1 服务表（服务/端口/职责/成熟度）与 README
+    『项目状态』分组，同样由本生成器从 services.json（+ gates.json 成熟度词表/已登记偏差）重写
+    AIOT-GEN 标记区，禁止手改。
   - infra 端口（mysql/redis/emqx/nacos/ollama）：由 scripts/lib/common.sh 的 service::guard 校验，
     aiotctl 运行时通过 infra::port 读取，不在此生成。
 
 用法：
-  python3 scripts/gen_topology.py            # 修正所有端口副本（写入）
+  python3 scripts/gen_topology.py            # 修正所有副本（写入）
   python3 scripts/gen_topology.py --check    # 仅校验，漂移则退出码 1（CI 门禁）
 """
 import argparse
@@ -19,6 +22,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SSOT_PATH = os.path.join(ROOT, "scripts", "lib", "services.json")
+GATES_PATH = os.path.join(ROOT, ".trae", "governance", "gates.json")
 
 # k8s services.<key> 命名（去 aiot- 前缀 + 驼峰）
 K8S_KEYS = {
@@ -40,6 +44,30 @@ def load_ssot():
 
 def service_map(ssot):
     return {s["name"]: s for s in ssot["services"]}
+
+
+_GATES_CACHE = None
+
+
+def load_gates():
+    """治理口径 SSOT（成熟度词表 + 已登记职责偏差）。延迟加载并缓存。"""
+    global _GATES_CACHE
+    if _GATES_CACHE is None:
+        with open(GATES_PATH, encoding="utf-8") as f:
+            _GATES_CACHE = json.load(f)
+    return _GATES_CACHE
+
+
+def _maturity_tokens():
+    return load_gates().get("drift", {}).get("maturity_tokens", {})
+
+
+def _gap_map():
+    """{service: [gap_id, ...]}——从 SSOT 取『已登记的职责已知偏差』。"""
+    out = {}
+    for it in load_gates().get("drift", {}).get("responsibility_known_gaps", []):
+        out.setdefault(it["service"], []).append(it["id"])
+    return out
 
 
 def _scan_blocks(text, indent=2):
@@ -212,10 +240,10 @@ def _render_table(svc_map, compact):
     return [header, sep] + rows
 
 
-def fix_markdown_table(text, svc_map, compact):
-    """文档端口表：重写 AIOT-GEN 标记区内的表格。"""
-    begin = re.compile(r"<!--\s*AIOT-GEN:\s*port-table\s*-->")
-    end = re.compile(r"<!--\s*AIOT-GEN-END:\s*port-table\s*-->")
+def _rewrite_region(text, region, new_block):
+    """重写 <!-- AIOT-GEN: region --> ... <!-- AIOT-GEN-END: region --> 标记区内容。"""
+    begin = re.compile(r"<!--\s*AIOT-GEN:\s*%s\s*-->" % re.escape(region))
+    end = re.compile(r"<!--\s*AIOT-GEN-END:\s*%s\s*-->" % re.escape(region))
     lines = text.split("\n")
     b = e = None
     for i, line in enumerate(lines):
@@ -225,10 +253,58 @@ def fix_markdown_table(text, svc_map, compact):
             e = i
             break
     if b is None or e is None or b >= e:
-        return text, False, ["markdown: 未找到 AIOT-GEN port-table 标记区"]
-    new_block = _render_table(svc_map, compact)
+        return text, False, [f"未找到 AIOT-GEN {region} 标记区"]
     new_lines = lines[:b + 1] + new_block + lines[e:]
-    return "\n".join(new_lines), "\n".join(new_lines) != text, []
+    new_text = "\n".join(new_lines)
+    return new_text, new_text != text, []
+
+
+def fix_markdown_table(text, svc_map, compact):
+    """文档端口表：重写 AIOT-GEN 标记区内的表格。"""
+    new_text, changed, errs = _rewrite_region(text, "port-table", _render_table(svc_map, compact))
+    if errs:
+        return text, False, [f"markdown: {e}" for e in errs]
+    return new_text, changed, []
+
+
+def _render_service_table(svc_map):
+    """渲染 architecture-map §1 四列表（服务|端口|职责|成熟度）。
+
+    职责列尾缀已登记的 [gap:<id>] 标注（来源 = gates.json.drift.responsibility_known_gaps）——
+    治理诚实性：门禁绿 ≠ 事实对，已知语义偏差必须在文档可见标注。
+    """
+    tokens = _maturity_tokens()
+    gaps = _gap_map()
+    rows = ["| 服务 | 端口 | 职责 | 成熟度 |", "|---|---|---|---|"]
+    for name, svc in svc_map.items():
+        resp = svc.get("responsibility", "")
+        for gid in gaps.get(name, []):
+            resp += f" [gap:{gid}]"
+        mat = tokens.get(svc.get("maturity"), {}).get("architecture-map", svc.get("maturity", ""))
+        rows.append(f"| {name} | {svc['port']} | {resp} | {mat} |")
+    return rows
+
+
+def fix_service_table(text, svc_map):
+    """architecture-map §1 服务表（服务/端口/职责/成熟度）：由 services.json 派生，禁手改。"""
+    return _rewrite_region(text, "service-table", _render_service_table(svc_map))
+
+
+def _render_readme_status(svc_map):
+    """渲染 README『项目状态』分组（按 services.json maturity → readme token 分组）。"""
+    tokens = _maturity_tokens()
+    groups = {}
+    for svc in svc_map.values():
+        label = tokens.get(svc.get("maturity"), {}).get("readme")
+        if not label:
+            continue
+        groups.setdefault(label, []).append(f"`{svc['name']}`")
+    return [f"- {label}：{'、'.join(names)}" for label, names in groups.items()]
+
+
+def fix_readme_status(text, svc_map):
+    """README『项目状态』分组：由 services.json maturity 派生，禁手改。"""
+    return _rewrite_region(text, "readme-status", _render_readme_status(svc_map))
 
 
 def main():
@@ -250,6 +326,8 @@ def main():
         (os.path.join(ROOT, "compose", "compose.prod.yml"), fix_overlay_ports, {"env_conf": envs["prod"]}),
         (os.path.join(ROOT, "docker-compose.ci.yml"), fix_overlay_ports, {"host_ports": envs["ci"]["host_ports"]}),
         (os.path.join(ROOT, ".trae", "checklists", "RELEASE_ROLLBACK_LOOP.md"), fix_markdown_table, {"compact": False}),
+        (os.path.join(ROOT, ".trae", "knowledge", "architecture-map.md"), fix_service_table, {}),
+        (os.path.join(ROOT, "README.md"), fix_readme_status, {}),
     ]
     # 本机 Skill 文档（CI 沙箱不存在则跳过）
     skill = os.path.expanduser("~/.trae/skills/aiot-remote-dev/SKILL.md")

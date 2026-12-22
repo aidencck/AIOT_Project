@@ -4,18 +4,27 @@
 
 ## 1. 内部系统清单（8 微服务 + 1 Web + 1 Python 边缘）
 
+<!-- AIOT-GEN: service-table -->
 | 服务 | 端口 | 职责 | 成熟度 |
 |---|---|---|---|
 | aiot-gateway | 8080 | 统一入口/路由/鉴权 | 稳定 |
 | aiot-device-service | 8081 | 设备全生命周期 | 稳定 |
-| aiot-auth-service | 8082 | 账号/鉴权/JWT | 稳定 |
+| aiot-auth-service | 8082 | 账号/鉴权/JWT [gap:auth-account-ownership] | 稳定 |
 | aiot-home-service | 8083 | 家庭/房间 | 稳定 |
-| aiot-rule-engine | 8084 | 事件消费/AI 诊断/规则/DLQ | 稳定 |
+| aiot-rule-engine | 8084 | 事件消费/AI 诊断/规则/DLQ | 演进中 |
 | aiot-mqtt-adapter | 8085 | MQTT 接入 | 演进中 |
 | aiot-data-parser | 8086 | 数据清洗 | 演进中 |
 | aiot-shadow-service | 8087 | 设备影子 | 演进中 |
+<!-- AIOT-GEN-END: service-table -->
+
+非托管面（不在 `services.json` 托管，成熟度本表维护）：
+
+| 服务 | 端口 | 职责 | 成熟度 |
+|---|---|---|---|
 | aiot-admin-web | — | Vue3 管理后台 | 演进中 |
 | edge/aiot-edge-agent | — | Python 边缘诊断 Agent | 演进中 |
+
+> 事实源：上表 8 个 Java 服务的**端口**/**成熟度**/**职责**均以 [scripts/lib/services.json](file:///Users/aiden/Projects/AIOT-java/scripts/lib/services.json) 为 SSOT（`maturity` ∈ stable=稳定 / evolving=演进中；`responsibility` = 职责列；`[gap:<id>]` = `gates.json` 已登记的已知语义偏差，见 D4）。该表为 **AIOT-GEN 生成区**（由 [scripts/gen_topology.py](file:///Users/aiden/Projects/AIOT-java/scripts/gen_topology.py) 重写，**禁手改**），校验由 `python3 scripts/gen_topology.py --check` + D2/D4 与 README 状态列漂移比对（漂移即 CI 阻断）。
 
 ## 2. 外部系统（中间件/基础设施）
 

@@ -1,0 +1,105 @@
+{
+  "_comment": "产品能力注册表 SSOT（产品维度补齐）。治『PROJECT_STATUS 勾选但能力未闭环 / 产品声明与技术证据脱节』——把「产品能力是否闭环」从散文声明降维成可判定事实。每条能力 = 一个产品可交付单元，绑定：must_have（是否交付必备）/ tasks（→ docs/PROJECT_STATUS.md 任务号，闭环一致性锚点）/ matrix_key（→ docs/wiki/capability-matrix.md 能力项，产品视图一致性锚点）/ closed（是否闭环）/ partial（是否部分完成）/ evidence（技术证据：仓库内文件路径 或 CI job 名）。事实源路径与解析模式 SSOT 见 gates.json → capability_closure（本文件不重复硬编码）。门禁 scripts/check_capability_closure.sh：closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ matrix 状态=current。",
+  "version": 1,
+  "metric_field": "capability_closure_rate",
+  "capabilities": [
+    {
+      "id": "device-lifecycle",
+      "name": "设备与产品全生命周期（产品/设备 CRUD + 配网 + 影子读写）",
+      "must_have": true,
+      "tasks": ["1.1", "1.2", "1.3", "1.4"],
+      "matrix_key": "设备管理",
+      "closed": true,
+      "partial": false,
+      "evidence": [
+        { "kind": "file", "ref": "scripts/test_full_user_device_lifecycle.sh" },
+        { "kind": "ci_job", "ref": "service-communication-e2e" }
+      ]
+    },
+    {
+      "id": "device-access-auth",
+      "name": "设备接入与鉴权（EMQX HTTP Auth + Webhook + 上下线事件流）",
+      "must_have": true,
+      "tasks": ["2.1", "2.2", "2.3", "2.4"],
+      "matrix_key": "EMQX 设备认证",
+      "closed": true,
+      "partial": false,
+      "evidence": [
+        { "kind": "file", "ref": "scripts/test_provision_and_webhook.sh" },
+        { "kind": "ci_job", "ref": "service-communication-e2e" }
+      ]
+    },
+    {
+      "id": "user-home-rbac",
+      "name": "用户/家庭/房间与家庭角色鉴权（RBAC）",
+      "must_have": true,
+      "tasks": ["5.1", "5.2", "5.3"],
+      "matrix_key": "用户与家庭管理",
+      "closed": true,
+      "partial": false,
+      "evidence": [
+        { "kind": "file", "ref": "scripts/test_service_communication.sh" },
+        { "kind": "ci_job", "ref": "service-communication-e2e" }
+      ]
+    },
+    {
+      "id": "command-control-loop",
+      "name": "云端指令下发闭环（desired → downlink → ack → 影子收敛）",
+      "must_have": true,
+      "tasks": ["4.1", "4.2", "4.3"],
+      "matrix_key": "",
+      "closed": false,
+      "partial": true,
+      "why_open": "任务 4.1 通道已建，但 4.2 指令回执/影子收敛、4.3 E2E 未完成 → 远程控制能力未闭环，禁止按『已交付』计。",
+      "evidence": []
+    },
+    {
+      "id": "telemetry-rule-pipeline",
+      "name": "遥测解析与规则触发链路（MQTT → 解析 → 规则 → 告警）",
+      "must_have": false,
+      "tasks": ["3.1", "3.2", "3.3", "3.4"],
+      "matrix_key": "规则执行闭环产品化",
+      "closed": false,
+      "partial": false,
+      "why_open": "数据域整体未交付（无 TSDB 落地），仅事件消费链路（Stream+DLQ+回收）可运行。",
+      "evidence": []
+    },
+    {
+      "id": "device-shadow-product",
+      "name": "独立影子服务产品化",
+      "must_have": false,
+      "tasks": [],
+      "matrix_key": "独立影子服务产品化",
+      "closed": false,
+      "partial": false,
+      "why_open": "影子域接口与完整业务闭环仍在演进。",
+      "evidence": []
+    },
+    {
+      "id": "mqtt-adapter-product",
+      "name": "独立 MQTT 消息适配产品化",
+      "must_have": false,
+      "tasks": ["3.1"],
+      "matrix_key": "独立消息适配",
+      "closed": false,
+      "partial": false,
+      "why_open": "模块存在（可运行冒烟），场景能力待补齐。",
+      "evidence": [
+        { "kind": "file", "ref": "scripts/test_mqtt_data_parser_loop.sh" }
+      ]
+    },
+    {
+      "id": "data-parser-product",
+      "name": "Payload 解析引擎产品化",
+      "must_have": false,
+      "tasks": ["3.2"],
+      "matrix_key": "Payload 解析引擎",
+      "closed": false,
+      "partial": false,
+      "why_open": "模块存在，物模型解析策略待补齐。",
+      "evidence": [
+        { "kind": "file", "ref": "scripts/test_mqtt_data_parser_loop.sh" }
+      ]
+    }
+  ]
+}

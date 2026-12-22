@@ -7,6 +7,16 @@ cd "$ROOT_DIR"
 echo "Running layering check..."
 bash scripts/check_layering.sh
 
+# AI Vibe 治理确定性门禁（OP-2）：提交期只卡「确定可满足」的文档/规则门禁
+# （ROOT_RULE_GATE + FUZZY_GATE_ZERO）；快照新鲜度与四子系统基线属 CI/日更职责，
+# 由 .github/workflows/ci-cd.yml 的 trae-memory-baseline job 强制。
+echo "Running AI Vibe governance gates..."
+bash scripts/check_vibe_gates.sh --skip-snapshot --skip-baseline
+
+# 产品维度门禁：本地最早拦截「产品能力声明（注册表）↔ 项目状态/能力矩阵/技术证据」漂移
+echo "Running product capability closure gate..."
+bash scripts/check_capability_closure.sh
+
 if command -v gitleaks >/dev/null 2>&1; then
   echo "Running gitleaks secret scan..."
   gitleaks detect --source . --redact --no-git

@@ -194,7 +194,6 @@
 | `check_vibe_gates.sh` 断言 | 2、3（子集） | 机检模糊门禁命中=0（指标 2）、阈值/词表取自 SSOT 单源（指标 3）；pre-commit / CI 阻断 |
 | `check_trae_baseline.sh` 脚本断言（可扩展） | 3（子集）、4、5 | 当前已断言 aiot-remote-dev 本机/仓库副本一致（指标 3 子集）；可扩展静态断言 9 维矩阵完整性（指标 4）与寄居维度数（指标 5）；指标 1 需先接写操作审计工具链 |
 | `check_spec_review_gate.sh` 断言 | 规格覆盖（OP-5） | 边界类 PR 无 AC 对齐报告即阻断（SPEC_REVIEW_COVER=100%） |
-| `eval_vibe_rules.sh` 回归 | 2、3（子集） | 规则/门禁改动前后 `root_rule_lines / fuzzy_hits / fuzzy_exempt_pending / baseline_exit` 对照，劣化即回退 |
 | 人工巡检 | 1、2（语义残留）、3（语义部分）、6 | 越权写（当前无自动审计，靠 git diff 归属 + 会话日志人工核对）、模糊门禁语义残留、白止损（需人工核对止损记录） |
 | Prometheus 采集 | 11 | `aiot-rule-engine` Micrometer 埋点，全自动采集；「规则采纳率」需先补 Counter 埋点 |
 | 复盘统计 | 6、7、8、9、10、12 | 复用 `RETROSPECTIVE_TEMPLATE.md`；闭环时长与收敛率从 `known-risks.md` 状态列时间戳统计（收敛率可由 `gen_status_snapshot.sh` 输出推导） |
@@ -206,7 +205,6 @@
 | `.trae/governance/gates.json` | 门禁 SSOT：阈值/词表/扫描范围/边界 glob 唯一来源（指标 3 的载体） |
 | `scripts/check_vibe_gates.sh` | 指标 2（模糊命中=0）、指标 3（阈值单源）；pre-commit / CI 阻断 |
 | `scripts/check_spec_review_gate.sh` | OP-5 规格覆盖（边界类 PR 的 AC 对齐报告覆盖率=100%） |
-| `scripts/eval_vibe_rules.sh` | 治理层回归（指标 2 / 3 子集：改动前后指标对照，劣化即回退） |
 | `scripts/check_trae_baseline.sh` | 指标 3（子集：remote-dev 双副本 diff 断言）；可扩展承载指标 4 / 5 静态断言 |
 | `.trae/templates/RETROSPECTIVE_TEMPLATE.md` | 指标 6 / 7 / 8 / 9 / 10（第 3 节「关键指标」已含 P0 漏检率 / 口径漂移度 / 责任覆盖度示例行，第 5 节「失败做法（止损）」承载白止损证据） |
 | `scripts/gen_status_snapshot.sh` | 指标 12（解析 `known-risks.md` 状态列，输出 P0/P1 待处理 + 观察态，是收敛率的原料） |

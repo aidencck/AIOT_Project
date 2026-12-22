@@ -39,6 +39,30 @@
 | R4 | Ollama 模型加载在受限内存触发 OOM | 模型加载 OOM 复现 | 关非核心容器 / 优化 num_ctx | 已缓解 |
 | R5 | 高未激活偏差（status=0 占 93.6%） | 数据分布 | 激活链路治理 | 观察 |
 
+## 结构性缺口（struct_debt，D1–D8）
+
+> 来源：AI-native 完整性评审 + [aiot-ai-coding-wbs.md](file:///Users/aiden/Projects/AIOT-java/.trae/documents/aiot-ai-coding-wbs.md) D1–D8。
+> `struct_debt` = 本表「未消除」条目数（状态含「已修复/已解决/已关闭/已落地/已完成」即消除），由 [gen_status_snapshot.sh](file:///Users/aiden/Projects/AIOT-java/scripts/gen_status_snapshot.sh) 采集、`vibe_metrics.sh --assert` 断言**单调下降**（北极星）。
+
+| # | 风险 | 证据 | 止损动作 | 状态 |
+|---|---|---|---|---|
+| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛） | 无 downlink 事件 / 无 ack 契约 / `CommandReq` 死代码 | W2.0 冻结 ack 契约 + W2.2 建 `device_command` 表与端到端 IT | 待处理 |
+| D2 | auth↔home 账号域归属不清（账号实落 home-service） | architecture-map 称 auth=账号/JWT，实落 home | W1.1 出 ADR-001（迁 auth 或更名对齐） | 待处理 |
+| D3 | shadow-service 归属不清（影子状态机现在 device-service） | shadow-service 无影子读写落点 | W1.2 出 ADR-002 + W2.1 shadow 归位 | 待处理 |
+| D4 | 多租户缺失（无 tenant 表 / 无 tenant_id） | 16 表无 tenant；JWT 无 tenant claim | W2.4 一次性设计 tenant + 全表 tenant_id + 越权测试=0 | 待处理 |
+| D5 | 遥测持久化/事件分流缺失（device-event 混入遥测） | 无 `aiot:stream:telemetry` 独立流 / 无时序表 | W2.3 遥测独立流 + 时序表 + rule-engine 按 type 分流 | 待处理 |
+| D6 | 前端测试覆盖不足（12 视图无组件测试） | 前端门禁仅 4 测试文件（22 tests） | W3.1 补 12 视图 ≥60% 行覆盖并纳入 CI 硬门禁 | 待处理 |
+| D7 | 文档与代码不一致（成熟度列/状态列/PROJECT_STATUS） | rule-engine 成熟度曾三源互斥；PROJECT_STATUS 称已设计 tenant 表 | W0.2 漂移门禁（成熟度/服务表/README 已对齐）+ W4.1 全量文档对齐 | 待处理 |
+| D8 | 缺失模块（告警通知服务 / 时序查询 BFF） | 告警仅到 Alertmanager，无到人通知落点 | W3.2 按经营决策二选一（可延后/不做） | 待处理 |
+
+## 治理过程风险（Vibe 编排观测）
+
+> 来源：2026-12-22 会话内实测（非代码事实，属**过程/工作机制**风险）。G 前缀行不参与 struct_debt（`^D\d+$`）与 P0/P1（`^[RS]\d+$`）机器解析，仅作人工观测台账。
+
+| # | 风险 | 证据 | 止损动作 | 状态 |
+|---|---|---|---|---|
+| G1 | 共享工作区存在**并发写**（违反 `.cursorrules` §9 / AGENTS.md §7「多任务并行须独立 git worktree」），导致门禁结果与文件内容抖动 | ① 同一 `gates.json` 两次读取间 `struct_debt.negative_test.cmd` 由 `check_gate_selftest.sh struct_debt` 变为 `vibe_metrics.sh --assert`；② `check_gate_selftest.sh` 的 `IMPLEMENTED` 已含 `rule_mirror` 但 `run_dim` 无对应 case（**半应用写入**）；③ 工作区含非本任务来源的 M 文件：`aiot-device-service/DeviceServiceImpl.java`、`aiot-rule-engine/RuleLifecycleService.java`、`aiot-common/DeviceEventType.java`、`aiot-shadow-service/DeviceEventSubscriber.java` | 本任务收敛后统一以独立 `git worktree` 隔离；写前记录 mtime 快照、写后校验；门禁结论须**连跑两次一致**方采信 | 观察 |
+
 ## 教训（Lessons Learned）
 1. 小模型在上下文证据不足时输出收敛到默认安全值 → 必须在数据面解决，而非调 prompt。
 2. Redis Stream 积压会使 AI 诊断时效性失效 → 消费者积压必须进监控。

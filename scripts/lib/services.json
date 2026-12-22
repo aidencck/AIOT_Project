@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$comment": "AIoT 拓扑单一事实源（SSOT）。服务清单/端口/依赖/infra 端口/环境暴露策略唯一在此维护；其余端（compose/k8s/文档/aiotctl）一律由 scripts/gen_topology.py 派生或 scripts/lib/common.sh 运行时读取，禁止人手二次硬编码。runtime_env 仅保留非敏感连接信息（HOST/PORT/USER），敏感凭据（MYSQL_PASSWORD/EMQX_API_PASSWORD/AIOT_INTERNAL_TOKEN/AIOT_JWT_SECRET/AIOT_EMQX_WEBHOOK_SECRET）一律不在此硬编码，由调用方环境注入（本地 shell export 或 CI GITHUB_ENV 随机生成）。",
+  "$comment": "AIoT 拓扑单一事实源（SSOT）。服务清单/端口/依赖/infra 端口/服务职责(responsibility)/服务成熟度(maturity)/环境暴露策略唯一在此维护；其余端（compose/k8s/文档/aiotctl）一律由 scripts/gen_topology.py 派生或 scripts/lib/common.sh 运行时读取，禁止人手二次硬编码。maturity ∈ {stable(稳定/已落地), evolving(演进中/骨架阶段)}，为 W0.2 漂移门禁（scripts/check_code_doc_drift.sh）比对 architecture-map §1 成熟度列与 README 状态列的权威来源。runtime_env 仅保留非敏感连接信息（HOST/PORT/USER），敏感凭据（MYSQL_PASSWORD/EMQX_API_PASSWORD/AIOT_INTERNAL_TOKEN/AIOT_JWT_SECRET/AIOT_EMQX_WEBHOOK_SECRET）一律不在此硬编码，由调用方环境注入（本地 shell export 或 CI GITHUB_ENV 随机生成）。",
 
   "github": {
     "$comment": "GitHub 协作 SSOT：仓库/owner/源码 URL 唯一在此维护。Dockerfile 的 org.opencontainers.image.source、CI 的镜像 prune filter、scripts 播种脚本的 REPO 默认值、以及 mcp_GitHub 的仓库定位，均以本段为权威来源，由 scripts/lib/common.sh github::* 函数读取，禁止二次硬编码。",
@@ -23,6 +23,8 @@
       "name": "aiot-gateway",
       "dir": "aiot-gateway",
       "port": 8080,
+      "responsibility": "统一入口/路由/鉴权",
+      "maturity": "stable",
       "needs_infra": false,
       "depends_on": ["nacos"],
       "runtime_env": {}
@@ -31,6 +33,8 @@
       "name": "aiot-device-service",
       "dir": "aiot-device-service",
       "port": 8081,
+      "responsibility": "设备全生命周期",
+      "maturity": "stable",
       "needs_infra": true,
       "depends_on": ["mysql", "redis", "emqx", "nacos", "aiot-home-service"],
       "runtime_env": {
@@ -45,6 +49,8 @@
       "name": "aiot-auth-service",
       "dir": "aiot-auth-service",
       "port": 8082,
+      "responsibility": "账号/鉴权/JWT",
+      "maturity": "stable",
       "needs_infra": true,
       "depends_on": ["mysql", "redis", "nacos", "aiot-device-service"],
       "runtime_env": {
@@ -57,6 +63,8 @@
       "name": "aiot-home-service",
       "dir": "aiot-home-service",
       "port": 8083,
+      "responsibility": "家庭/房间",
+      "maturity": "stable",
       "needs_infra": true,
       "depends_on": ["mysql", "redis", "nacos"],
       "runtime_env": {
@@ -71,6 +79,8 @@
       "name": "aiot-rule-engine",
       "dir": "aiot-rule-engine",
       "port": 8084,
+      "responsibility": "事件消费/AI 诊断/规则/DLQ",
+      "maturity": "evolving",
       "needs_infra": true,
       "depends_on": ["redis", "nacos", "ollama"],
       "runtime_env": {
@@ -81,6 +91,8 @@
       "name": "aiot-mqtt-adapter",
       "dir": "aiot-mqtt-adapter",
       "port": 8085,
+      "responsibility": "MQTT 接入",
+      "maturity": "evolving",
       "needs_infra": false,
       "depends_on": ["nacos", "aiot-data-parser"],
       "runtime_env": {}
@@ -89,6 +101,8 @@
       "name": "aiot-data-parser",
       "dir": "aiot-data-parser",
       "port": 8086,
+      "responsibility": "数据清洗",
+      "maturity": "evolving",
       "needs_infra": false,
       "depends_on": ["redis", "nacos"],
       "runtime_env": {}
@@ -97,6 +111,8 @@
       "name": "aiot-shadow-service",
       "dir": "aiot-shadow-service",
       "port": 8087,
+      "responsibility": "设备影子",
+      "maturity": "evolving",
       "needs_infra": true,
       "depends_on": ["redis", "nacos"],
       "runtime_env": {

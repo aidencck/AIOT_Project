@@ -1,5 +1,5 @@
 {
-  "_comment": "AI Vibe 治理门禁 SSOT（单一事实源）。所有门禁脚本（check_vibe_gates.sh / eval_vibe_rules.sh / check_spec_review_gate.sh）与度量清单（PERF_INDICATORS.md 指标 #2/#3）均引用本文件，禁止在脚本内重复硬编码阈值与词表。对应 PERF_INDICATORS 指标 #3「口径漂移度=0」。",
+  "_comment": "AI Vibe 治理门禁 SSOT（单一事实源）。所有门禁脚本（check_vibe_gates.sh / check_spec_review_gate.sh）与度量清单（PERF_INDICATORS.md 指标 #2/#3）均引用本文件，禁止在脚本内重复硬编码阈值与词表。对应 PERF_INDICATORS 指标 #3「口径漂移度=0」。",
   "version": 2,
   "root_rule": {
     "file": "AGENTS.md",
@@ -56,17 +56,17 @@
     "enforce_from": ""
   },
   "governance_dimensions": {
-    "_comment": "体系自我提升北极星 SSOT。①governance_landing_ratio（覆盖率，定义冻结）= {mechanized 且 negative_test 有效} 数 / declared 数——F1 有效性哨兵：仅声明 mechanized 不够，必须附「否证动作 negative_test」，否则不计入分子，堵住『空壳门禁刷分』。②governance_depth_ratio（锚点深度，F3）= Σ权重 / Σ全量权重，anchor=code 权重 1.0、anchor=human 权重 0.5，修正『等权谬误』。二者由 gen_status_snapshot.sh 采集、vibe_metrics.sh --assert 断言不下降、check_vibe_l5.sh P11 判据（--require-landing-ratio）。anchor 判据：托管事实可由脚本从代码/机检『重新生成』=code（人不能设值而不被发现）；仅由人声明文本承载、脚本只能比对 =human。negative_test.runnable=true 的维度由 scripts/check_gate_selftest.sh（元门禁）实际执行否证。",
+    "_comment": "体系自我提升北极星 SSOT。①governance_landing_ratio（覆盖率，定义冻结）= {mechanized 且 negative_test 有效} 数 / declared 数——F1 有效性哨兵：仅声明 mechanized 不够，必须附「否证动作 negative_test」，否则不计入分子，堵住『空壳门禁刷分』。②governance_depth_ratio（锚点深度，F3）= Σ权重 / Σ全量权重，anchor=code 权重 1.0、anchor=human 权重 0.5，修正『等权谬误』。二者由 gen_status_snapshot.sh 采集、vibe_metrics.sh --assert 记账；三层解耦（W9）：治理自指指标属观察集（仅报告，不阻断产品交付），不进入 check_vibe_l5.sh 定级判据（P11 已移除）。anchor 判据：托管事实可由脚本从代码/机检『重新生成』=code（人不能设值而不被发现）；仅由人声明文本承载、脚本只能比对 =human。negative_test.runnable=true 的维度由 scripts/check_gate_selftest.sh（元门禁）实际执行否证。",
     "dimensions": [
       { "id": "port", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_topology.py --check + CI service-registry-guard",
         "negative_test": { "cmd": "python3 scripts/gen_topology.py --check", "expect_rc": 1, "runnable": false, "reason": "改 compose.base.yml SERVER_PORT 后 gen_topology.py --check 应 rc=1（手动可复现）" } },
-      { "id": "service_table", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D2 + CI doc-code-drift-guard",
+      { "id": "service_table", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_topology.py --check(AIOT-GEN service-table) + check_code_doc_drift.sh D2 + CI service-registry-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh service_table", "expect_rc": 1, "runnable": true } },
-      { "id": "maturity_status", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D3 + CI doc-code-drift-guard",
+      { "id": "maturity_status", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_topology.py --check(AIOT-GEN readme-status) + check_code_doc_drift.sh D3 + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh maturity_status", "expect_rc": 1, "runnable": true } },
       { "id": "struct_debt", "declared": true, "mechanized": true, "anchor": "human", "gate": "gen_status_snapshot.sh struct_debt + vibe_metrics.sh --assert",
         "negative_test": { "cmd": "bash scripts/vibe_metrics.sh --assert", "expect_rc": 1, "runnable": false, "reason": "把一条 D 行状态改为『待处理』→ 重生成快照 → vibe_metrics --assert 应 rc=1（手动可复现）" } },
-      { "id": "service_responsibility", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D4 + CI doc-code-drift-guard",
+      { "id": "service_responsibility", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_topology.py --check(AIOT-GEN service-table) + check_code_doc_drift.sh D4 + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh service_responsibility", "expect_rc": 1, "runnable": true } },
       { "id": "rule_mirror", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D5 + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh rule_mirror", "expect_rc": 1, "runnable": true } },
@@ -83,11 +83,13 @@
       { "id": "agent_frontmatter_contract", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_agent_spec.sh frontmatter 契约齐备率 = 100% + CI trae-memory-baseline",
         "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "删除任一 agent frontmatter 必备键 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
       { "id": "agent_tools_bound", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_agent_spec.sh tools ⊆ 角色允许集 = 100%（只读 Agent 无写/执行工具） + CI trae-memory-baseline",
-        "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } }
+        "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
+      { "id": "capability_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_capability_closure.sh（能力注册表 closed ⟺ PROJECT_STATUS 任务全勾 ∧ evidence 可达 ∧ matrix 状态=current） + CI capability-closure-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh capability_closure", "expect_rc": 1, "runnable": true } }
     ]
   },
   "drift": {
-    "_comment": "W0.2 代码↔文档漂移门禁口径 SSOT：scripts/check_code_doc_drift.sh 参照本段比对代码事实（services.json）与文档副本，禁止在脚本内重复硬编码映射。D4 服务职责列为 W6 新增维度（service_responsibility）。D5 规则副本为 W7 新增维度（rule_mirror）：以 .cursorrules 为规则 SSOT，校验 docs/*.md 副本仍完整重述红线锚点（锚点同现），治「多文档口径漂移」。",
+    "_comment": "W0.2 代码↔文档漂移门禁口径 SSOT：scripts/check_code_doc_drift.sh 参照本段比对代码事实（services.json）与文档副本，禁止在脚本内重复硬编码映射。D4 服务职责列为 W6 新增维度（service_responsibility）。D5 规则副本为 W7 新增维度（rule_mirror）：以 .cursorrules 为规则 SSOT，校验 docs/*.md 副本仍完整重述红线锚点（锚点同现），治「多文档口径漂移」。W8 真理层收敛：architecture-map §1（AIOT-GEN: service-table）与 README『项目状态』（AIOT-GEN: readme-status）已由 scripts/gen_topology.py 从本 SSOT **重写生成**（禁手改），故 service_table/maturity_status/service_responsibility 三维 anchor 由 human 升为 code；gen_topology.py --check 现同时覆盖该二生成区（D1 亦会捕获手改漂移）。",
     "ssot": "scripts/lib/services.json",
     "maturity_tokens": {
       "stable": { "architecture-map": "稳定", "readme": "已落地" },
@@ -132,6 +134,19 @@
     "gate_script": "scripts/check_risk_register.sh",
     "ci_job": "doc-code-drift-guard"
   },
+  "capability_closure": {
+    "_comment": "产品维度补齐：产品能力闭环门禁口径 SSOT。scripts/check_capability_closure.sh 参照本段读取能力注册表与文档源，禁止在脚本内硬编码路径与模式。判据：closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ matrix 状态=current；度量 capability_closure_rate = closed 且 must_have 的能力数 / must_have 能力总数（落 status_snapshot.json）。这是与「过程完整性」正交的「结果完整性」维度：门禁绿 ≠ 产品闭环。",
+    "register": ".trae/governance/capability-register.json",
+    "status_file": "docs/PROJECT_STATUS.md",
+    "task_pattern": "[*\\-]\\s*\\[([ xX])\\]\\s*\\*\\*任务\\s*(\\d+\\.\\d+)",
+    "matrix_file": "docs/wiki/capability-matrix.md",
+    "matrix_section": "## 当前状态总览",
+    "matrix_current_token": "current",
+    "ci_file": ".github/workflows/ci-cd.yml",
+    "metric_field": "capability_closure_rate",
+    "gate_script": "scripts/check_capability_closure.sh",
+    "ci_job": "capability-closure-guard"
+  },
   "gate_first": {
     "_comment": "W0.6 门禁先行规则口径 SSOT：scripts/check_gate_first.sh 参照本段识别治理类变更并校验「谓词+门禁脚本+度量字段」三件套声明块。纪律正文见 .trae/checklists/GATE_FIRST.md。",
     "governance_globs": [
@@ -140,6 +155,7 @@
       ".trae/skills/*/SKILL.md",
       ".trae/templates/*.md",
       ".trae/governance/gates.json",
+      ".trae/governance/capability-register.json",
       "scripts/check_*.sh",
       "scripts/gen_*.sh"
     ],

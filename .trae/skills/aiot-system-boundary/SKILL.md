@@ -6,7 +6,7 @@ description: "分析 AIoT 系统与外部系统（EMQX/MySQL/Redis/Nacos/Ollama/
 # AIoT 系统边界与依赖分析（System Boundary）
 
 ## 定位
-只读边界/依赖分析，绑定项目 Agent [`system-boundary-analyzer`](../agents/system-boundary-analyzer.md)。产出系统清单、依赖矩阵、逐边界六维分析，识别依赖声明 vs 实现的 drift 与 top risks。
+只读边界/依赖分析，绑定项目 Agent [`system-boundary-analyzer`](../agents/system-boundary-analyzer.md)。产出系统清单、依赖矩阵、逐边界七维分析，识别依赖声明 vs 实现的 drift 与 top risks。
 
 ## 事实源（权威依赖声明，先读）
 - `compose/compose.base.yml`（depends_on / env / ports）
@@ -26,11 +26,12 @@ description: "分析 AIoT 系统与外部系统（EMQX/MySQL/Redis/Nacos/Ollama/
 
 ## 执行门禁（硬性）
 1. 委托 `system-boundary-analyzer` Agent（read-only），回传格式：`结论 / 证据 / 改动建议 / 阻塞项`
-2. 逐关系覆盖六维：`关系 / 边界 / 约束 / 价值 / 优缺点 / 改进建议`
+2. 逐关系覆盖七维：`关系 / 边界 / 约束 / 价值 / 优缺点 / 可剥离性 / 改进建议`
 3. 末尾必须给：top risks + 优先级改进 backlog
 
 ## 验收口径
 - 系统清单（Internal vs External，含 ports/protocols）+ 依赖矩阵（source→target→protocol→purpose）
-- 每边界六维分析 6 项齐全（核心交付物）
+- 每边界七维分析 7 项齐全（核心交付物）
 - 每条关系 cite 依赖声明（compose/k8s/架构文档）与源码路径；区分 verified 与 inference
+- 可剥离性门禁：同步跨服务 HTTP 无熔断/降级、或点对点硬编码 RestClient（无接口契约）= 高风险
 - 外部系统能力超出 repo 证据时，显式声明假设

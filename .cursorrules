@@ -8,66 +8,152 @@
 - 若多个文档冲突，以本文件为执行口径；若本文件未覆盖，再参考 `docs/development_standards.md` 与 `docs/AI_DEVELOPMENT_VERIFICATION.md`。
 - 不允许以“兼容历史代码”为由绕过安全红线；只能通过“增量改造 + 回归测试”落地。
 
+> **系统闭环**：本域为元规则（冲突裁决顺序），无独立门禁；规则冲突时以本文件的机械化判据（§4 / §11）优先。
+
 ## 1. 架构与工程结构 (MVC + DDD)
 - 严格分层：`controller -> service -> mapper/repository`。
 - 禁止跨层调用（Controller 不能直连 Mapper/Repository）。
 - `dto` 统一命名：入参 `XxxReq`，出参 `XxxResp`。
 - `entity/model` 必须与数据库表结构保持映射一致。
 - 依赖版本统一收口在 `aiot-cloud-parent` 的 `dependencyManagement`，子模块禁止硬编码版本。
+- 数据访问分层固定为 `Mapper extends BaseMapper<T>` → `Repository extends Mapper<T>` → `Service`；Service 只依赖 Repository，禁止直接依赖 Mapper。禁止使用 MyBatis-Plus `IService`/`ServiceImpl` 基类，Service 一律为自定义接口 + `XxxServiceImpl` 实现。
+- 实体映射固定：`@TableName("表名")` + `@TableId(type = IdType.ASSIGN_ID)`（String 主键）；软删统一**手写** `is_deleted = 0` 条件，禁止引入 `@TableLogic`；并发更新字段（`home_info`/`room_info`/`device_info`）必须标 `@Version` 乐观锁。
+- 应用配置项统一 `@ConfigurationProperties(prefix = "aiot.*")`；历史例外 `ai.llm` 保持不变。
+- 微服务启动类必须使 `com.aiot.common` 被组件扫描覆盖，合法形态有二：`@ComponentScan(basePackages = {"com.aiot"})` 或 `{"com.aiot.<svc>", "com.aiot.common"}`；否则 `aiot-common` 全局组件（异常处理器/拦截器）失效。
+
+> **系统闭环**：验证器 = `scripts/check_layering.sh`（pre-commit 强制）；失效判据 = controller/service 直连 `com.aiot.*.mapper`。
 
 ## 2. API 契约与异常处理
 - REST 规范：URL 小写、资源复数、单词中划线、必须带版本前缀（如 `/api/v1/devices`）。
+- HTTP 方法语义：GET/PUT/PATCH/DELETE 幂等，POST 用于创建或非幂等动作。
 - Controller 只做路由、参数校验、协议转换，不承载业务编排。
 - Controller 返回业务对象或 DTO，由 `GlobalResponseHandler` 统一封装；禁止手工 `Result.success(...)`。
 - 无数据成功响应必须使用 `Void` + `return null;`，禁止硬编码 `"Success"`/`"删除成功"`。
 - Controller 禁止大段 `try-catch`；业务异常在 Service 层抛出 `BusinessException(ResultCode.XXX)`，由全局异常处理器统一处理。
 - `GlobalExceptionHandler` 必须保证 HTTP 状态码正确，不允许失败请求返回 HTTP 200。
 - `GlobalExceptionHandler` 至少覆盖 `MethodArgumentNotValidException`、`HttpRequestMethodNotSupportedException`、`ConstraintViolationException`、通用 `Exception`。
+- 统一响应体固定为 `Result<T>`，状态码取 `ResultCode` 枚举（5 位业务码）；封装由 `GlobalResponseHandler`（`@RestControllerAdvice(basePackages = "com.aiot")`）完成，业务代码只返回 DTO。
+- 非 JSON 协议端点（如 EMQX `POST /api/v1/emqx/**` 需回退纯文本 `deny` + HTTP 200）必须用 `@SkipResponseWrap` 显式跳过封装，禁止在 Controller 手写裸响应体。
+- 分页契约固定：响应体 `PageResp<T>`（`PageResp.from(IPage<T>)`），查询入参用 MyBatis-Plus `Page<T>`/`IPage<T>`；禁止自造临时分页结构。
+
+> **系统闭环**：验证器 = `GlobalResponseHandler` / `GlobalExceptionHandler` 单测 + 各模块 `*ContractTest` / `*WebMvcTest`；失效判据 = 响应未统一封装、或失败请求返回 HTTP 200。
 
 ## 3. 数据库与缓存规范
 - MySQL 表/字段命名统一小写下划线。
 - 必备字段：`id`、`created_at`、`updated_at`、`is_deleted`（软删）。
 - 索引命名：普通索引 `idx_`，唯一索引 `uk_`；禁止使用外键。
-- Redis Key 命名：`aiot:module:entity:id`。
+- 新增分页或高频查询接口必须同步提交与 `where + order by` 对齐的索引设计，缺失则不允许合并。
+- Redis Key 命名：`aiot:module:entity:id`；Stream 流键固定 `aiot:stream:{name}`、死信 `aiot:stream:{name}:dlq`，禁止自造前缀。
+- Redis 序列化统一使用 `GenericJackson2JsonRedisSerializer` 或显式 DTO 序列化；启用多态时必须显式限定类型白名单（`com.aiot.*` / `java.util.*` / `java.time.*`）。
+- Redis 禁止长 Key（≤64 字节）与大 Value（>10KB 必须压缩或拆分）。
 - 业务缓存必须配置 TTL（基础元数据除外）。
 - 强制 Cache Aside：数据库写成功后仅删缓存，不在写事务内同步回填缓存。
 - 禁止不安全反序列化组合：`activateDefaultTyping + LaissezFaireSubTypeValidator`。
+- Redis 序列化统一使用 `GenericJackson2JsonRedisSerializer` 或显式 DTO 序列化。
 
-## 4. 安全红线 (P0/P1)
+> **系统闭环**：验证器 = `aiot-db-migrator` 的 Flyway 迁移（`db/migration/**`）与契约/迁移套件；失效判据 = 出现非 Flyway 的 DDL、业务缓存缺 TTL、违反 Cache Aside。
+
+## 4. 必守红线（五域：安全 / 数据 / AI / 通信 / 发布）
+> 五域为 P0/P1 红线，与 `AGENTS.md` §4「必守红线」互为正文/指针；域词表 SSOT = `.trae/governance/gates.json`。
+
+### 4.1 安全红线 (P0/P1)
 - DELETE/UPDATE 且涉及 `resourceId + homeId(tenantId)` 时，Service 层必须二次校验资源归属一致性。
 - 签发配网 Token/凭证接口必须校验用户 JWT 与家庭/租户成员角色。
 - 新增 `/api/**` 默认鉴权，仅明确白名单端点可放行。
 - 密码存储禁止 MD5/SHA1，仅允许 BCrypt/Argon2；历史弱哈希在“成功登录”后升级。
 - JWT/AK/SK 等密钥必须来自环境变量或密钥管理系统，禁止硬编码。
-- 所有 DDL/索引/约束变更必须通过 Flyway/Liquibase 脚本交付，禁止直改生产库。
+- 跨切面鉴权（角色/接口权限）必须用声明式注解（如 `@RequireHomeRole`）+ AOP 实现，禁止在 Service 业务代码中散落硬编码 `if (role != x)` 判断。
+
+### 4.2 数据红线
+- 所有 DDL/索引/约束变更**只走 `aiot-db-migrator` 的 Flyway 脚本**交付，禁止直改生产库；禁止引入 Liquibase 等第二套迁移体系。
+
+### 4.3 AI 红线
+- AI 诊断结果**必过 `AiSchemaValidator` 归一化**后方可入库或对外下发；禁止绕过校验直接落库/返回。
+
+### 4.4 通信红线
+- 跨服务内部接口必须走 `/api/v1/internal/**` 且校验 `X-Internal-Token`；设备关键链路统一 Redis Stream + Consumer Group + ACK，禁止 Pub/Sub（细则见 §5）。
+
+### 4.5 发布红线
+- 单服务灰度发布 + 自动回滚；禁止 `docker compose up -d` 全量覆盖生产。
+- 写操作（deploy / rollback / migrate）执行前必须先经 `NotifyUser` 审批。
+
+> **系统闭环**：验证器 = `scripts/check_vibe_gates.sh` ROOT_RULE_GATE（`redline.domains_scope` 双向 5 域一致）+ 边界类 `check_spec_review_gate.sh` / `check_adr_gate.sh`；失效判据 = 任一域缺失，或边界类变更缺 AC 对齐报告/ADR。
 
 ## 5. 服务间通信与可靠性
 - 跨服务内部接口使用 `/api/v1/internal/**`，必须校验 `X-Internal-Token`。
-- 跨服务 HTTP 调用必须配置超时、有限重试与失败日志，不允许无限重试。
-- 删除/补偿链路的内部接口必须满足幂等与可审计。
+- 跨服务 HTTP 调用必须配置超时、有限重试与失败日志，不允许无限重试。客户端统一用 Spring `RestClient`（`RestClient.Builder.clone()` 派生），禁止引入 `@FeignClient`；统一走 `CrossServiceHttpExecutor` 约定：`timeout=2000ms`、`maxRetries=1`、`backoff=200ms`、熔断阈值 3 次 / 开路 10000ms。
+- 删除/补偿链路的内部接口必须满足幂等与可审计；关键写操作必须带幂等键（如规则执行 `aiot:rule:exec:idempotency:{ruleId}:{eventId}`，TTL 1800s）。
 - Webhook 接口必须校验签名并具备重放防护。
-- 设备关键事件链路统一使用 Redis Stream + Consumer Group + ACK；禁止关键链路使用 Redis Pub/Sub。
+- 设备关键事件链路统一使用 Redis Stream + Consumer Group + ACK；禁止关键链路使用 Redis Pub/Sub。消费组必须经 `RedisStreamUtils.ensureConsumerGroup` 幂等创建，组名 `{service}-group`；PEL 恢复 `min-idle=60s`/周期 `30s`/`max-delivery=10`，消息 `max-attempts=3` + `backoff=200ms`，超限进 DLQ。
+- 跨服务/跨库一致性写入采用 Outbox 模式，失败进入 `dead_letter` 并可重放；禁止非事务化的「先写库后发消息」双写。
+
+> **系统闭环**：验证器 = 边界类门禁（命中 `internal/**`、`Outbox*`、`*Idempot*`）+ Redis Stream 消费积压（PEL）告警；失效判据 = 关键链路用 Pub/Sub、非事务化双写、缺少幂等。
 
 ## 6. 日志与可观测性
 - 使用 `@Slf4j`，日志级别按 `INFO/WARN/ERROR` 语义输出。
 - `ERROR` 日志必须包含完整异常栈。
 - 日志必须包含 `[%X{traceId}]`。
-- 使用 `@Async`、`CompletableFuture`、自定义线程池时，必须通过 `TaskDecorator` 透传 MDC。
-- 服务调用时必须透传 `X-Trace-Id`。
+- 使用 `@Async`、`CompletableFuture`、自定义线程池时，**必须保证 traceId 跨线程不丢**（推荐 `TaskDecorator` 注入 MDC/上下文）；禁止裸 `CompletableFuture.supplyAsync` 提交丢失 MDC 的任务。
+- 服务调用时必须透传 `X-Trace-Id`；traceId 透传统一经 `TracePropagation`（HTTP 头 `X-Trace-Id`、日志 MDC 键 `traceId`）。
+- `logback-spring.xml` 全仓库仅由 `aiot-common` 维护一份，各服务禁止复制覆盖。
+- 生产环境严禁输出 `DEBUG/TRACE` 日志。
+- Redis Stream 消费者积压（PEL）必须进监控并配置告警，禁止无背压的裸消费。
+
+> **系统闭环**：验证器 = `.trae/checklists/PERF_INDICATORS.md` 指标 + traceId 透传校验；失效判据 = traceId 跨线程/跨服务丢失、生产环境出现 DEBUG/TRACE。
 
 ## 7. RDV 流程（需求验证驱动）
 - 新功能编码前，必须先确认 AC；若无 AC 文档，先基于模板创建 `docs/sprints/*` 验收单。
+- **产品能力前置**：改动任何产品能力相关代码前，先查 `.trae/governance/capability-register.json`（`capability.id` ↔ `docs/PROJECT_STATUS.md` 任务号）；完成能力任务后必须同步三处——注册表 `closed/partial`、`PROJECT_STATUS.md` 任务勾选、`docs/wiki/capability-matrix.md` 状态列（`current`）。声明与实际脱节即阻断。
 - 先测后码：先写 JUnit5 + Mockito 测试骨架，覆盖成功/失败/边界（含空值、越权、并发）。
 - 先运行测试并允许初始失败，再实现 Service/Controller 逻辑直至测试通过。
+- 测试命名族固定：单测 `*Test`、契约 `*ContractTest`、MVC 切片 `*WebMvcTest`、集成 `*IntegrationTest`、架构 `*ArchitectureTest`（ArchUnit，置于 `arch/` 子包）；单测优先切片/手动 mock（Mockito + `ReflectionTestUtils`），避免全量 `@SpringBootTest` 上下文。
+- 覆盖率门禁：JaCoCo `LINE`/`BRANCH` 阈值由父 POM 设定（默认 0.60/0.40），模块可在自身 `pom.xml` override；新增代码不得使所属模块低于其已设阈值。
 - Service 核心方法注释需标记：`// Implements [AC-ID]`。
 - DoD：单测全绿 + AC 清单勾选完成，方可视为完成。
+
+> **系统闭环**：验证器 = `scripts/check_spec_review_gate.sh`（边界类须有 AC 对齐报告）+ `scripts/check_capability_closure.sh`（产品能力声明↔证据一致）+ 单测全绿；失效判据 = 无 AC 先编码、测试缺失败/边界/越权用例、产品能力声明与 `PROJECT_STATUS`/能力矩阵脱节。
 
 ## 8. 代码风格与提交质量
 - 遵循《阿里巴巴 Java 开发手册》。
 - 缩进：Java/YAML 4 空格，JSON/JS/TypeScript/Vue 2 空格；禁止 Tab（Makefile 必须使用 Tab 除外）。
 - 编码 UTF-8，换行 LF。
+- 分支模型：`main`（保护分支，仅经 MR 合并）/ `develop` / `feat/*` / `bugfix/*` / `hotfix/*`。
+- 根目录必须提供 `.editorconfig` 统一跨 IDE 格式。
 - 新增 CRUD 必须同步完成：软删策略、唯一约束、热点索引、回滚安全迁移脚本、越权与重复写测试。
+- Commit Message 遵循 Angular 规范 `<type>(<scope>): <subject>`（feat/fix/docs/style/refactor/perf/test/chore）。
+
+> **系统闭环**：验证器 = 根 `.editorconfig` + `.githooks/pre-commit`（`gitleaks` 密钥扫描）+ 分支保护；失效判据 = 格式漂移、密钥入库、直推 `main`。
 
 ## 9. 执行要求（对 AI Agent）
 - 在本仓库进行任何代码生成或修改时，默认执行以上规则，不向用户重复宣讲规则文本。
 - 若需求与规则冲突，先指出冲突并给出符合规则的替代实现方案，再执行修改。
+- 多任务并行时，每个任务使用独立 `git worktree` checkout，禁止共享工作区，防止编辑互相覆盖。
+
+> **系统闭环**：验证器 = `.githooks/pre-commit`（layering + vibe gates）+ CI job `governance-gate-first`；失效判据 = 任何绕过门禁的提交。
+
+## 10. AI 特有反模式（AI 生成代码高频缺陷·必查）
+> 依据：AI 生成代码的缺陷数约为人工的 ~1.7×（XSS 类 2.74×）。以下为 AI 高频犯型，逐条给出**可判定判据**；命中即计为 `security-auditor` 报告的 **High** 项。
+- **乐观鉴权 fallthrough**：鉴权/归属校验在异常或空分支下静默放行（`catch` 后 `return true`；null 视为通过）。判据：`/api/**` 及 DELETE/UPDATE 的归属校验无「失败即拒绝」的闭合分支。
+- **幻觉依赖**：引入本仓库不存在的类/方法/配置项/环境变量，或调用不可达 API。判据：新增 `import`/配置键/注入 Bean 在仓库中无定义。
+- **分页边界 off-by-one**：`limit/offset` 未夹取、`page<1` 未处理、总数与页大小不一致。
+- **缓存击穿**：热点 Key 未做互斥重建/空值缓存，或写入顺序违反 Cache Aside（写库后仅删缓存）。
+- **连接池耗尽**：连接/流/线程池未设超时与上限，或在循环内创建连接/线程。
+- **重试风暴**：无退避、无上限、无熔断的重试；跨服务调用缺超时仍重试。
+- **God component**：单类/单组件承载多职责（Controller 内做业务编排；Vue 单文件 >400 行且混多域逻辑）。
+
+> **系统闭环**：验证器 = `security-auditor` Agent（命中即 High）+ §2/§3 单测；度量 = High 项数（单调下降至 0）。
+
+## 11. 治理变更门禁先行（GATE_FIRST）
+- 对「托管事实」的治理变更（`.trae/{checklists,agents,skills,templates}`、`.trae/governance/gates.json`、`scripts/check_*.sh`、`scripts/gen_*.sh`）必须先产出三件套： ①**可判定谓词**（含算符，禁模糊词）②**门禁脚本指针** ③**度量字段**；三者齐才允许合并。
+- 新增治理类文档必须携带 `<!-- GATE-FIRST` 声明块（含 谓词/门禁脚本/度量字段 三键）；或改为在 `gates.json → governance_dimensions` 增一条机械化维度。
+- 边界类变更（鉴权/越权/幂等/迁移/跨服务契约）必须留 ADR（`docs/adr/NNNN-*.md`，模板 `docs/adr/0000-template.md`）。
+- **规则只向前生效**：存量历史不回溯追责。门禁先行用路径级豁免表（`gates.json → gate_first.grandfathered[]`，`review-by` 到期自动失效）；边界类门禁用生效下界（`gates.json → spec_review.enforce_from`，只校验下界之后的变更）。
+- 判定命令：`bash scripts/check_gate_first.sh` + `bash scripts/check_adr_gate.sh`（CI job `governance-gate-first`）；纪律正文见 `.trae/checklists/GATE_FIRST.md`。
+
+## 12. 前端（Vue 3）约定
+- 工程位于 `aiot-admin-web`（Vue 3 + Vite + Pinia + TypeScript）；目录契约：`api/`（接口）、`stores/`（状态）、`types/`（类型）、`views/`（页面）。
+- 所有 HTTP 调用必须经 `src/api/http.ts` 封装的实例，禁止组件内直接用裸 `axios`/`fetch`；接口按域拆分到 `api/*.ts`。
+- 环境地址统一来自 `src/config/env.ts`；开发端口 5173、预览 4173，`/api` 代理到网关 `http://127.0.0.1:8080`，禁止在业务代码硬编码后端地址。
+- 跨组件共享状态一律用 Pinia store，禁止用隐式全局变量传递。
+
+> **系统闭环**：验证器 = `aiot-admin-web` 下 `*.test.ts`（Vitest）+ `tsc` 类型校验；失效判据 = 组件内直连 `axios`/硬编码后端地址、类型与 `types/*.ts` 漂移。

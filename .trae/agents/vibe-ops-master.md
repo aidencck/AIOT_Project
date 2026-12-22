@@ -77,7 +77,7 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Task, Skill, RunCommand, CheckComma
 
 ## L3 验证层（卡结果，复用 G0-G7）
 
-- 硬门禁映射：构建 G1 / 测试 G2（`aiotctl test`）/ 迁移 G3（Flyway mismatch=0）/ 发布门禁 G4 / 灰度 G5 / 发布后 G6（success_ratio≥0.995, P95≤0.2s）。
+- 硬门禁映射：构建 G1 / 测试 G2（`aiotctl test`）/ 迁移 G3（Flyway mismatch=0）/ 发布门禁 G4 / 灰度 G5 / 发布后 G6（success_ratio≥0.995, P95≤0.2s）/ 产品能力闭环 `scripts/check_capability_closure.sh`（注册表声明↔`PROJECT_STATUS`/能力矩阵/证据一致，漂移即阻断）。
 - 命令单入口：`./aiotctl`（本机）或 `ssh aiot-prod "cd /opt/aiot-cloud && ./aiotctl ..."`（远端），命令同构。
 - 失败处理：回滚而非重试；记录 gate/服务/原因进复盘。
 
@@ -125,7 +125,7 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Task, Skill, RunCommand, CheckComma
 | Schema | schema-validator | 100% 归一化 + 三处词表一致 |
 | 性能 | performance-expert + perf gate | success_ratio≥0.995 / P95≤0.2s |
 | 文档 | project-doc-agent | F≥3 且 S≥2 |
-| 产品 | product-agent | 每条可门禁 |
+| 产品 | product-agent | capability_closure_rate + 声明↔证据一致（`check_capability_closure.sh`） |
 
 ## 执行约定
 

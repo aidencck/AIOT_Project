@@ -7,6 +7,11 @@
 # 退出码：0=通过；1=存在 FAIL 门禁
 # 与 check_trae_baseline.sh（.trae 四子系统）互补：本脚本聚焦 ~/.trae/memory 跨会话记忆层。
 #
+# 口径边界（PERF_INDICATORS 指标 #3 口径漂移度=0）：
+#   快照**新鲜度（age）**的硬门禁 SSOT = `check_vibe_gates.sh --require-fresh`（编排 L0 / 日更运行时）。
+#   本脚本对快照只做「结构合法性 + 陈旧提示（WARN）」，**不再独立实现 age 硬门禁**，避免同口径双实现。
+#   阈值统一取自 SSOT：.trae/governance/gates.json → snapshot.freshness_hours。
+#
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CURRENT_PROJECT_PATH="${AIOT_PROJECT_PATH:-$ROOT}"
@@ -21,6 +26,14 @@ current_project = Path(sys.argv[2])
 home = Path.home()
 mem = home / ".trae" / "memory"
 projects_dir = mem / "projects"
+
+# 新鲜度阈值取自 SSOT（避免硬编码 24h 造成口径漂移）
+sys.path.insert(0, str(root / "scripts" / "lib"))
+try:
+    import vibe_ssot
+    FRESH_HOURS = vibe_ssot.load(root)["snapshot"]["freshness_hours"]
+except Exception:
+    FRESH_HOURS = 24
 
 now = datetime.now(timezone.utc)
 today = now.date()
@@ -51,12 +64,17 @@ if snap.exists():
         snap_valid = False
     metrics["snapshot_age_min"] = snap_age_min
     metrics["snapshot_valid"] = snap_valid
-    if not CI_MODE and (snap_age_min is None or snap_age_min > 24 * 60):
-        fail("snapshot_stale", f"status_snapshot.json 缺失或过期（age={snap_age_min}min）")
+    # 快照新鲜度硬门禁 SSOT = check_vibe_gates.sh --require-fresh；此处仅 WARN 提示，不重复实现 age 门禁。
+    if not CI_MODE and snap_age_min is not None and snap_age_min > FRESH_HOURS * 60:
+        warn("snapshot_stale",
+             f"status_snapshot.json 偏旧（age={snap_age_min}min > {FRESH_HOURS}h）；"
+             f"新鲜度门禁 SSOT = bash scripts/check_vibe_gates.sh --require-fresh")
     if CI_MODE and not snap_valid:
-        fail("snapshot_invalid", "status_snapshot.json 不是合法 JSON 或缺 generated_at，CI 门禁阻断")
+        warn("snapshot_invalid",
+             "status_snapshot.json 非合法 JSON 或缺 generated_at（结构提示）；硬门禁见 check_vibe_gates.sh --ci")
 else:
-    fail("snapshot_missing", "status_snapshot.json 未落盘，L0 感知退化为手动聚合")
+    warn("snapshot_missing",
+         "status_snapshot.json 未落盘（L0 感知退化为手动聚合）；硬门禁见 check_vibe_gates.sh --ci")
 
 # ---------- B. 一致性（Consistency） ----------
 # B1: project_memory 指针化（不含 known-risks 状态细节）

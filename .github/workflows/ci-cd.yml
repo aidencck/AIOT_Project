@@ -128,6 +128,7 @@ jobs:
     name: Service Registry Guard
     needs: detect-changes
     runs-on: ubuntu-latest
+    # 三层解耦（产品阻断层）：服务注册表 / 端口 / 拓扑一致性直接决定部署正确性 → 保持阻断。
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -144,6 +145,7 @@ jobs:
   doc-code-drift-guard:
     name: Doc-Code Drift Guard
     runs-on: ubuntu-latest
+    # 三层解耦（产品阻断层）：代码事实↔文档副本漂移含端口/服务表等部署关键事实 → 保持阻断。
     # W0.2 漂移门禁：代码事实（scripts/lib/services.json）与文档副本（architecture-map §1 职责/端口/成熟度 / README 状态列）必须一致。
     # W6 风险库门禁：known-risks.md 状态列落受控词表，struct_debt 与 status_snapshot.json 采集值一致。
     # 元门禁（F1）：对声明 runnable 的维度实跑否证动作（注入故障→断言门禁 RC=1→还原），堵空壳门禁刷分。
@@ -161,9 +163,27 @@ jobs:
       - name: Verify gates are not shells (meta-gate negative tests)
         run: bash scripts/check_gate_selftest.sh
 
+  capability-closure-guard:
+    name: Product Capability Closure Guard
+    runs-on: ubuntu-latest
+    # 三层解耦（产品阻断层）：产品能力闭环门禁校验「产品声明（PROJECT_STATUS 任务勾选 /
+    # capability-matrix 状态）↔ 能力注册表 ↔ 技术证据（仓库脚本 / CI job）」三者互相匹配，
+    # 属产品真实性判据（结果完整性，与「过程完整性」正交）→ 保持阻断，治『声明闭环但产品未闭环 / 产品声明与技术证据脱节』。
+    # 判据 SSOT 见 .trae/governance/gates.json → capability_closure；能力 SSOT 见 .trae/governance/capability-register.json。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify product capability closure (declaration ↔ task anchor ↔ evidence)
+        run: bash scripts/check_capability_closure.sh
+
   trae-memory-baseline:
     name: Trae Memory & Baseline Guard
     runs-on: ubuntu-latest
+    # 三层解耦（治理报告层）：本 job 只度量「治理体系自身的完整性」（四子系统基线 / 治理门禁 /
+    # Agent 定义规格 / 记忆健康），属治理自省指标，非 8 服务产品交付判据 → 降级为报告，
+    # 劣化仅告警不阻断（避免「度量治理自身」反过来卡住产品交付）。
+    continue-on-error: true
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -188,8 +208,10 @@ jobs:
   vibe-l5-loop:
     name: AI Vibe L5 Self-Loop Gate
     runs-on: ubuntu-latest
-    # L5 自治闭环判据自证：把「L5=自治闭环」降维成机器可判定的结构谓词集合，
-    # 与 trae-memory-baseline 解耦为独立 job，便于在分支保护中单独标记 required。
+    # 三层解耦（治理报告层）：L5 自证谓词 + 度量闭环均为「治理能力自评」（自指），
+    # 非产品交付判据 → 降级为报告，劣化仅告警不阻断（原 P11 用 landing_ratio 决定定级已移除）。
+    continue-on-error: true
+    # L5 自治闭环判据自证：把「L5=自治闭环」降维成机器可判定的结构谓词集合。
     # 运行时证据谓词（P10：需真实 G6 记录）不下沉 CI（scripts/.release_state 属运行时产物），
     # 由 --require-runtime-evidence 在发布环境显式断言。
     steps:
@@ -230,6 +252,9 @@ jobs:
   governance-gate-first:
     name: Gate-First & ADR Discipline Gate
     runs-on: ubuntu-latest
+    # 三层解耦（治理报告层）：治理纪律自查（gate-first 三件套 / 边界 ADR）属治理自省，
+    # 非产品交付判据 → 降级为报告，劣化仅告警不阻断。
+    continue-on-error: true
     # 仅 PR 触发：
     #  - 治理类变更（.trae 治理资产 / gates.json / check_*.sh）必须有「谓词+门禁脚本+度量字段」三件套（治 M2/M4）；
     #  - 边界类变更（鉴权/越权/幂等/迁移/跨服务契约）必须留 ADR（治 G3）。
@@ -1197,7 +1222,9 @@ jobs:
 
   deploy:
     name: Deploy to Server
-    needs: [detect-changes, docker-build, service-communication-e2e, trae-memory-baseline]
+    # 三层解耦（产品阻断层）：发布只依赖产品交付门禁；治理自省 job（trae-memory-baseline 等）
+    # 已降级为报告，不进入发布依赖，避免「治理指标卡住产品交付」。
+    needs: [detect-changes, docker-build, service-communication-e2e]
     runs-on: ubuntu-latest
     # 生产环境门禁：GitHub 部署环境隔离，可在 Settings→Environments→production 配置审批与专属 Secret。
     environment: production

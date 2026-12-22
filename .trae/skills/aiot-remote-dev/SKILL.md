@@ -89,6 +89,13 @@ description: "AIoT 全生命周期统一运维入口：本机 ./aiotctl、远端
 ### G7 观测诊断
 - 命令：`$AIOTCTL logs <mode> [svc]` / `$AIOTCTL jvm-diagnostics <svc>` / `$AIOTCTL observability up|down`
 - 验收：非阻断，日志可 tail、JVM 指标可读
+- AI 业务 SLI 检查（非阻断告警，堵「有门禁无指标」缺口）：
+  - refine 触发率：LLM 异步 refine 提交/拒绝/success/schema_rejected 计数（`AiPersistenceMetrics.recordLlmRefine`）
+  - schema 拒绝率：`AiSchemaValidator` 归一化拒绝占比
+  - 丢诊断率：异步队列满丢弃（`RejectedExecutionException`）计数
+  - 案例命中率：`findBySceneType` 回喂命中占比
+  - 规则采纳率：规则草稿 approve/(approve+reject)
+  - 判据：上述指标可被 Prometheus 采集且配置告警阈值；不可采集 = 告警（非阻断，但须入 backlog）
 
 ---
 
@@ -110,7 +117,7 @@ description: "AIoT 全生命周期统一运维入口：本机 ./aiotctl、远端
 
 > 阈值唯一事实源：`scripts/perf/assert_perf_gate.py` 的 `THRESHOLDS`（profile = `ci-smoke` / `nightly-baseline`）。调阈值只改此文件，不散落。
 
-### 效率指标（趋势度量，用于后期优化）
+### 效率指标（度量基线，用于后期优化）
 
 | 指标 | 采集方式 | 优化目标 |
 |------|----------|----------|
