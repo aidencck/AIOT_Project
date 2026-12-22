@@ -1,0 +1,201 @@
+{
+  "_comment": "AI Vibe 治理门禁 SSOT（单一事实源）。所有门禁脚本（check_vibe_gates.sh / eval_vibe_rules.sh / check_spec_review_gate.sh）与度量清单（PERF_INDICATORS.md 指标 #2/#3）均引用本文件，禁止在脚本内重复硬编码阈值与词表。对应 PERF_INDICATORS 指标 #3「口径漂移度=0」。",
+  "version": 2,
+  "root_rule": {
+    "file": "AGENTS.md",
+    "max_lines": 200,
+    "head_lines": 10,
+    "required_commands": ["./aiotctl doctor", "./aiotctl build", "./aiotctl test"],
+    "redline": {
+      "pointer": ".cursorrules",
+      "agents_marker": "必守红线",
+      "cursorrules_marker": "安全红线",
+      "domains": ["安全", "数据", "AI", "通信", "发布"],
+      "domains_scope": ["AGENTS.md", ".cursorrules"],
+      "metric_field": "root_rule_domains"
+    }
+  },
+  "snapshot": {
+    "file": ".trae/status_snapshot.json",
+    "freshness_hours": 24,
+    "required_keys": ["generated_at", "branch", "roadmap_milestone", "p0_risks", "p1_risks", "uncommitted_files", "recent_commit"]
+  },
+  "fuzzy_lexicon": [
+    "需.{0,6}标定",
+    "趋势",
+    "阈值[^\\n]{0,30}(大概|可能|酌情|视情况|适当|合理|感觉)",
+    "判据[^\\n]{0,30}(趋势|大概|可能|酌情|视情况|适当|合理|感觉)"
+  ],
+  "fuzzy_scan_targets": [
+    "checklists/*.md",
+    "agents/*.md",
+    "skills/*/SKILL.md",
+    "templates/*.md"
+  ],
+  "spec_review": {
+    "boundary_globs": [
+      "**/auth/**",
+      "**/*Auth*.java",
+      "**/security/**",
+      "**/*Security*.java",
+      "**/*Jwt*.java",
+      "**/*Token*.java",
+      "**/interceptors/**",
+      "**/filters/**",
+      "**/db/migration/**",
+      "**/*.sql",
+      "edge/contracts/**",
+      "**/resources/contracts/**",
+      "**/internal/**",
+      "**/Outbox*/**",
+      "**/*Idempot*"
+    ],
+    "report_dir": ".trae/reports",
+    "report_pattern": "spec-review-*.md",
+    "_enforce_from_comment": "边界类门禁（check_spec_review_gate.sh + check_adr_gate.sh）生效下界（git ref）：仅校验该 ref 之后的边界类变更，避免对「规则引入前」的存量历史回溯追责。留空则自动取「首次添加边界门禁脚本的提交」，未提交时回退当前 HEAD。",
+    "enforce_from": ""
+  },
+  "governance_dimensions": {
+    "_comment": "体系自我提升北极星 SSOT。①governance_landing_ratio（覆盖率，定义冻结）= {mechanized 且 negative_test 有效} 数 / declared 数——F1 有效性哨兵：仅声明 mechanized 不够，必须附「否证动作 negative_test」，否则不计入分子，堵住『空壳门禁刷分』。②governance_depth_ratio（锚点深度，F3）= Σ权重 / Σ全量权重，anchor=code 权重 1.0、anchor=human 权重 0.5，修正『等权谬误』。二者由 gen_status_snapshot.sh 采集、vibe_metrics.sh --assert 断言不下降、check_vibe_l5.sh P11 判据（--require-landing-ratio）。anchor 判据：托管事实可由脚本从代码/机检『重新生成』=code（人不能设值而不被发现）；仅由人声明文本承载、脚本只能比对 =human。negative_test.runnable=true 的维度由 scripts/check_gate_selftest.sh（元门禁）实际执行否证。",
+    "dimensions": [
+      { "id": "port", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_topology.py --check + CI service-registry-guard",
+        "negative_test": { "cmd": "python3 scripts/gen_topology.py --check", "expect_rc": 1, "runnable": false, "reason": "改 compose.base.yml SERVER_PORT 后 gen_topology.py --check 应 rc=1（手动可复现）" } },
+      { "id": "service_table", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D2 + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh service_table", "expect_rc": 1, "runnable": true } },
+      { "id": "maturity_status", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D3 + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh maturity_status", "expect_rc": 1, "runnable": true } },
+      { "id": "struct_debt", "declared": true, "mechanized": true, "anchor": "human", "gate": "gen_status_snapshot.sh struct_debt + vibe_metrics.sh --assert",
+        "negative_test": { "cmd": "bash scripts/vibe_metrics.sh --assert", "expect_rc": 1, "runnable": false, "reason": "把一条 D 行状态改为『待处理』→ 重生成快照 → vibe_metrics --assert 应 rc=1（手动可复现）" } },
+      { "id": "service_responsibility", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D4 + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh service_responsibility", "expect_rc": 1, "runnable": true } },
+      { "id": "rule_mirror", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_code_doc_drift.sh D5 + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh rule_mirror", "expect_rc": 1, "runnable": true } },
+      { "id": "risk_register", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_risk_register.sh + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh risk_register", "expect_rc": 1, "runnable": true } },
+      { "id": "contract_lock", "declared": true, "mechanized": false, "anchor": "human", "gate": "待建：边界服务契约回归套件（W0.4）" },
+      { "id": "ai_sli_threshold", "declared": true, "mechanized": false, "anchor": "human", "gate": "待建：AI 业务 SLI 阈值标定（W2.5）" },
+      { "id": "gate_first_coverage", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_gate_first.sh + CI governance-gate-first",
+        "negative_test": { "cmd": "bash scripts/check_gate_first.sh", "expect_rc": 1, "runnable": false, "reason": "新增无 GATE-FIRST 声明块的治理文档 → check_gate_first.sh 应 rc=1（手动可复现）" } },
+      { "id": "adr_coverage", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_adr_gate.sh + CI governance-gate-first",
+        "negative_test": { "cmd": "bash scripts/check_adr_gate.sh", "expect_rc": 1, "runnable": false, "reason": "引入边界类变更且无 ADR → check_adr_gate.sh 应 rc=1（手动可复现）" } },
+      { "id": "root_rule_domains", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_vibe_gates.sh ROOT_RULE_GATE（redline.domains_scope 双向 5 域一致断言）",
+        "negative_test": { "cmd": "bash scripts/check_vibe_gates.sh", "expect_rc": 1, "runnable": false, "reason": "改 .cursorrules 域词使 5 域不一致 → check_vibe_gates.sh 应 rc=1（手动可复现）" } },
+      { "id": "agent_frontmatter_contract", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_agent_spec.sh frontmatter 契约齐备率 = 100% + CI trae-memory-baseline",
+        "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "删除任一 agent frontmatter 必备键 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
+      { "id": "agent_tools_bound", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_agent_spec.sh tools ⊆ 角色允许集 = 100%（只读 Agent 无写/执行工具） + CI trae-memory-baseline",
+        "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } }
+    ]
+  },
+  "drift": {
+    "_comment": "W0.2 代码↔文档漂移门禁口径 SSOT：scripts/check_code_doc_drift.sh 参照本段比对代码事实（services.json）与文档副本，禁止在脚本内重复硬编码映射。D4 服务职责列为 W6 新增维度（service_responsibility）。D5 规则副本为 W7 新增维度（rule_mirror）：以 .cursorrules 为规则 SSOT，校验 docs/*.md 副本仍完整重述红线锚点（锚点同现），治「多文档口径漂移」。",
+    "ssot": "scripts/lib/services.json",
+    "maturity_tokens": {
+      "stable": { "architecture-map": "稳定", "readme": "已落地" },
+      "evolving": { "architecture-map": "演进中", "readme": "骨架阶段" }
+    },
+    "architecture_map": { "file": ".trae/knowledge/architecture-map.md", "section_marker": "## 1." },
+    "readme": { "file": "README.md", "section_marker": "## 项目状态" },
+    "responsibility_field": "responsibility",
+    "_gap_comment": "F2 语义双层：D4 除文本相等外，对命中 responsibility_known_gaps 的服务，architecture-map §1 职责单元格必须以「[gap:<id>]」尾缀**显式标注**已知语义偏差（治理诚实性：门禁绿 ≠ 事实对）。marker 约定：`<base>[gap:<id>]`，D4 剥离尾缀后比对 base。",
+    "gap_marker": "[gap:",
+    "responsibility_known_gaps": [
+      { "service": "aiot-auth-service", "id": "auth-account-ownership", "note": "D2：职责写「账号/鉴权/JWT」，但账号/成员实落 home-service；归属待 W1 边界裁决（ADR）前先显式标注" }
+    ],
+    "_rule_mirror_comment": "D5（rule_mirror，F5）：以 .cursorrules 为规则 SSOT，docs/*.md 为规则副本。判据=锚点同现：anchor.ssot_require 全部 token 必须出现在 SSOT（防『改 SSOT 不改副本』反向漏检），且 anchor.mirrors[doc] 的每个 token 必须出现在该副本（副本缺任一 token 即判漂移）。token 取「可判定短语」（含禁止语+关键词同现），不比对语义等价，只断言红线在副本中未被删改。新增副本/锚点须同步更新本段，禁在脚本内硬编码映射。",
+    "rule_mirror": {
+      "ssot": ".cursorrules",
+      "metric_field": "rule_mirror_drift",
+      "anchors": [
+        { "id": "no-feign-client",
+          "ssot_require": ["禁止引入 `@FeignClient`"],
+          "mirrors": { "docs/development_standards.md": ["禁止引入 `@FeignClient`"] } },
+        { "id": "ddl-flyway-only",
+          "ssot_require": ["Flyway", "禁止引入 Liquibase"],
+          "mirrors": { "docs/development_standards.md": ["Flyway", "禁止引入 Liquibase"] } },
+        { "id": "packagescan-common",
+          "ssot_require": ["@ComponentScan", "com.aiot.common"],
+          "mirrors": { "docs/development_standards.md": ["@ComponentScan", "com.aiot.common"] } },
+        { "id": "trace-mdc-not-lost",
+          "ssot_require": ["traceId", "TaskDecorator", "supplyAsync"],
+          "mirrors": { "docs/development_standards.md": ["traceId", "TaskDecorator", "supplyAsync"] } }
+      ]
+    }
+  },
+  "risk_register": {
+    "_comment": "W6 风险库门禁口径 SSOT（F4 命名诚实）：scripts/check_risk_register.sh 校验的是「状态列格式 + 派生快照自洽」，**非**代码事实一致性——不要读作『与实际一致』。R1 状态列落受控词表（防自由文本漂移）；R2 重算 struct_debt 与 status_snapshot.json 交叉校验（快照又派生自同一文档，故仅证明文档↔快照自洽，不可推出事实真相）。resolved_tokens 必须与 gen_status_snapshot.sh 的 RESOLVED 一致，否则两处口径分叉。",
+    "semantics": "status_lexicon + snapshot_self_consistency（NOT code-truth）",
+    "file": ".trae/knowledge/known-risks.md",
+    "snapshot": ".trae/status_snapshot.json",
+    "status_lexicon": ["待处理", "观察", "已修复", "已缓解", "已解决", "已关闭", "已落地", "已完成"],
+    "resolved_tokens": ["已修复", "已解决", "已关闭", "已落地", "已完成"],
+    "metric_field": "risk_register_consistency",
+    "gate_script": "scripts/check_risk_register.sh",
+    "ci_job": "doc-code-drift-guard"
+  },
+  "gate_first": {
+    "_comment": "W0.6 门禁先行规则口径 SSOT：scripts/check_gate_first.sh 参照本段识别治理类变更并校验「谓词+门禁脚本+度量字段」三件套声明块。纪律正文见 .trae/checklists/GATE_FIRST.md。",
+    "governance_globs": [
+      ".trae/checklists/*.md",
+      ".trae/agents/*.md",
+      ".trae/skills/*/SKILL.md",
+      ".trae/templates/*.md",
+      ".trae/governance/gates.json",
+      "scripts/check_*.sh",
+      "scripts/gen_*.sh"
+    ],
+    "declaration_globs": [
+      ".trae/checklists/*.md",
+      ".trae/agents/*.md",
+      ".trae/skills/*/SKILL.md",
+      ".trae/templates/*.md"
+    ],
+    "machine_form": ".trae/governance/gates.json",
+    "marker": "GATE-FIRST",
+    "metric_field": "gate_first_coverage",
+    "gate_script": "scripts/check_gate_first.sh",
+    "ci_job": "governance-gate-first",
+    "_grandfathered_comment": "先于 GATE_FIRST 规则引入的存量治理资产（豁免声明块）。review-by 到期后豁免自动失效（重新计入违规），形成「存量债务强制收敛」的自我提升闭环。清理方式：为文件补 GATE-FIRST 声明块，或从本表删除。注意：本表只登记「规则引入前已存在于 git 历史」的资产；与规则同一变更集新增（git 状态 A）的文件不适用豁免，必须自带声明块。",
+    "grandfathered": []
+  },
+  "agent_spec": {
+    "_comment": "Agent 定义规格门禁口径 SSOT：scripts/check_agent_spec.sh 参照本段校验 .trae/agents/*.md 的 frontmatter 契约（name/description/tools）、角色工具边界与注册表一致性，禁止在脚本内重复硬编码允许集。allowed_tools = 声明空间上界；read_only_agents 的 tools 必须 ⊆ read_only_tools（读写分离红线）。",
+    "dir": ".trae/agents",
+    "required_agents": [
+      "consistency-analyzer",
+      "prototype-designer",
+      "schema-validator",
+      "security-auditor",
+      "spec-reviewer",
+      "system-boundary-analyzer",
+      "test-coverage-analyzer",
+      "vibe-ops-master"
+    ],
+    "read_only_agents": [
+      "consistency-analyzer",
+      "schema-validator",
+      "security-auditor",
+      "spec-reviewer",
+      "system-boundary-analyzer",
+      "test-coverage-analyzer"
+    ],
+    "read_only_tools": ["Read", "Glob", "Grep", "LS", "SearchCodebase", "GetDiagnostics"],
+    "allowed_tools": [
+      "Read", "Glob", "Grep", "LS", "SearchCodebase", "GetDiagnostics",
+      "Write", "SearchReplace", "RunCommand", "CheckCommandStatus", "StopCommand",
+      "Task", "Skill", "NotifyUser", "AskUserQuestion", "TodoWrite",
+      "get_goal", "create_goal", "update_goal"
+    ],
+    "metric_field": "agent_spec_coverage",
+    "gate_script": "scripts/check_agent_spec.sh",
+    "ci_job": "trae-memory-baseline"
+  },
+  "adr": {
+    "_comment": "W0.3 ADR 机制口径 SSOT：scripts/check_adr_gate.sh 参照本段校验边界类变更必有 ADR 留痕。模板 docs/adr/0000-template.md。",
+    "dir": "docs/adr",
+    "pattern": "*.md",
+    "template": "0000-template.md",
+    "metric_field": "adr_coverage",
+    "gate_script": "scripts/check_adr_gate.sh",
+    "ci_job": "governance-gate-first"
+  }
+}

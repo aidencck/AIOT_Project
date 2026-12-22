@@ -26,18 +26,32 @@
 | MCP 基线清单 | `.trae/checklists/MCP_BASELINE.md` | 场景必选 MCP 约束（已与实际可用对齐） | 每周巡检 |
 | Skill 白名单清单 | `.trae/checklists/SKILL_SCOPE.md` | 项目 Skill 白名单/禁用治理 | Skill 增删 |
 | 发布回滚闭环清单 | `.trae/checklists/RELEASE_ROLLBACK_LOOP.md` | 5 阶段闭环门禁与判据 | 发布/演练变更 |
+| 绩效指标清单 | `.trae/checklists/PERF_INDICATORS.md` | Agent/Skill 三层 12 指标评估 | 指标口径变更 |
 | Agent 任务卡模板 | `.trae/templates/AGENT_TASK_CARD.md` | 统一输入输出格式 | 模板升级 |
 | 复盘模板 | `.trae/templates/RETROSPECTIVE_TEMPLATE.md` | 任务/事故/演练复盘沉淀 | 复盘 |
+| Agent 定义模板 | `.trae/templates/AGENT_TEMPLATE.md` | 新增 Agent 定义规范（frontmatter / 契约 / 工具授权边界） | 模板升级 |
+| Agent 规格门禁脚本 | `scripts/check_agent_spec.sh` | Agent frontmatter 契约 + tools 角色边界 + 注册表一致性（CI job `trae-memory-baseline`） | Agent 定义/工具边界口径变更 |
 | 链路地图 | `.trae/knowledge/architecture-map.md` | 8 服务+中间件+AI 诊断链路 | 架构变更 |
 | 已知风险库 | `.trae/knowledge/known-risks.md` | P0/P1 风险与教训沉淀 | 复盘/事故 |
 | 基线巡检脚本 | `scripts/check_trae_baseline.sh` | 四子系统基线自动核对 | 每周巡检/CI |
+| 治理门禁脚本 | `scripts/check_vibe_gates.sh` | 根规则长度 + 快照新鲜度 + 模糊门禁（pre-commit/CI 阻断） | 门禁口径变更 |
 | 进度快照脚本 | `scripts/gen_status_snapshot.sh` | 生成 `.trae/status_snapshot.json` 供编排 Agent 感知进度 | 每轮编排启动前 |
+| 代码↔文档漂移门禁 | `scripts/check_code_doc_drift.sh` | 代码事实(services.json) vs 文档(架构地图/README)漂移=0（端口/服务表/成熟度/服务职责，D1–D4；CI job `doc-code-drift-guard`） | 端口/服务表/成熟度/职责口径变更 |
+| 风险库一致性门禁 | `scripts/check_risk_register.sh` | known-risks.md 状态列受控词表 + struct_debt 与 status_snapshot.json 一致（CI job `doc-code-drift-guard`） | 风险状态词表/结构债口径变更 |
+| 元门禁（有效性哨兵） | `scripts/check_gate_selftest.sh` | 对声明 `runnable` 的治理维度实跑否证动作（注入故障→断言门禁 RC=1→还原），防空壳门禁刷分（CI job `doc-code-drift-guard`） | 维度 runnable/anchor/negative_test 变更 |
+| 元审计清单 | `.trae/checklists/META_AUDIT.md` | 元认知+元逻辑三纪律（否证优先/名实一致/锚点诚实）与 F1–F4 修正 | 元审计纪律变更 |
+| 门禁先行清单 | `.trae/checklists/GATE_FIRST.md` | 治理变更三件套（谓词+门禁脚本+度量字段）纪律 | 治理流程变更 |
+| 门禁先行门禁脚本 | `scripts/check_gate_first.sh` | 治理类变更缺三件套即阻断（CI job `governance-gate-first`） | 治理 glob/声明块语法变更 |
+| ADR 留痕门禁脚本 | `scripts/check_adr_gate.sh` | 边界类变更必须有 `docs/adr/` ADR（CI job `governance-gate-first`） | ADR 口径变更 |
+| ADR 目录与模板 | `docs/adr/0000-template.md` | 跨服务边界决策留痕模板（W0.3） | 模板升级 |
 | 运维 Skill（版本化） | `.trae/skills/aiot-remote-dev/SKILL.md` | G0–G7 运维门禁 | Gate 变更 |
 | 安全审计 Skill | `.trae/skills/aiot-security-audit/SKILL.md` | 只读安全审计门禁 | 安全策略变更 |
+| 一致性/幂等 Skill | `.trae/skills/aiot-consistency/SKILL.md` | 数据链路一致性/幂等分析 | 幂等/一致性策略变更 |
 | Schema 校验 Skill | `.trae/skills/aiot-schema-validator/SKILL.md` | AI 诊断 schema/枚举校验 | 契约变更 |
 | 测试覆盖 Skill | `.trae/skills/aiot-test-coverage/SKILL.md` | 测试覆盖缺口分析 | 测试策略变更 |
-| 系统边界 Skill | `.trae/skills/aiot-system-boundary/SKILL.md` | 系统边界/依赖六维分析 | 架构变更 |
+| 系统边界 Skill | `.trae/skills/aiot-system-boundary/SKILL.md` | 系统边界/依赖七维分析 | 架构变更 |
 | 产品 Agent Skill | `.trae/skills/product-agent/SKILL.md` | 需求→PRD→闭环矩阵 | 需求方法论变更 |
+| 产品原型 Skill | `.trae/skills/product-prototype/SKILL.md` | 需求→线框/高保真/可交互原型→分享链接 | 原型方法论变更 |
 | 项目文档 Agent Skill | `.trae/skills/project-doc-agent/SKILL.md` | 文档分层(L0–L4)/工程规范/Wiki 同步 | 文档体系变更 |
 
 ## 外部来源（优先级 P2）

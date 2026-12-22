@@ -10,13 +10,15 @@
 |---|---|---|---|
 | `aiot-remote-dev` | G0–G7 全生命周期运维/发布/回滚/观测 | —（执行依赖内置 `devops-architect`） | Gate 硬门禁 |
 | `aiot-security-audit` | 只读安全审计 | security-auditor | 无 Critical/High |
-| `aiot-schema-validator` | AI 诊断 schema/枚举校验 | schema-validator | 100% 归一化 |
+| `aiot-consistency` | 数据链路一致性/幂等分析 | consistency-analyzer | 业务幂等键无缺失/无随机UUID + 重试队列有终止条件 |
+| `aiot-schema-validator` | AI 诊断 schema/枚举校验 | schema-validator | 100% 归一化 + 三处词表一致 |
 | `aiot-test-coverage` | 测试覆盖缺口分析 | test-coverage-analyzer | 活跃链路无 P0 缺失 |
-| `aiot-system-boundary` | 系统边界/依赖六维分析 | system-boundary-analyzer | 六维齐全 + cite |
+| `aiot-system-boundary` | 系统边界/依赖七维分析 | system-boundary-analyzer | 七维齐全 + cite |
 | `product-agent` | 需求→PRD→验收→闭环矩阵 | — | 每条可门禁 |
+| `product-prototype` | 需求→线框/高保真/可交互原型→分享链接 | prototype-designer | 核心流程可点通 + 本地可打开 |
 | `project-doc-agent` | 文档体系化 L0–L4/质量评估/Wiki 同步 | — | 质量门禁 F≥3 且 S≥2 |
 
-> 绑定 Agent 列仅指 `.trae/agents/` 下的项目自研 Agent。`devops-architect` 为内置 subagent（非项目资产）；`vibe-ops-master` 为上层编排者，调度全部 7 个 Skill 与 4 个 read-only Agent，不属单个 Skill 的绑定对象。
+> 绑定 Agent 列仅指 `.trae/agents/` 下的项目自研 Agent。`devops-architect` 为内置 subagent（非项目资产）；`vibe-ops-master` 为上层编排者，调度全部 9 个 Skill 与 6 个 read-only Agent（security-auditor / consistency-analyzer / schema-validator / spec-reviewer / test-coverage-analyzer / system-boundary-analyzer），不属单个 Skill 的绑定对象。
 
 ### 通用方法（P1 可选）
 - `architecture-architect`（架构/边界类）

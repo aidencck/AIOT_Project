@@ -141,6 +141,26 @@ jobs:
       - name: Verify topology ports (compose overlay / k8s / docs)
         run: python3 scripts/gen_topology.py --check
 
+  doc-code-drift-guard:
+    name: Doc-Code Drift Guard
+    runs-on: ubuntu-latest
+    # W0.2 漂移门禁：代码事实（scripts/lib/services.json）与文档副本（architecture-map §1 职责/端口/成熟度 / README 状态列）必须一致。
+    # W6 风险库门禁：known-risks.md 状态列落受控词表，struct_debt 与 status_snapshot.json 采集值一致。
+    # 元门禁（F1）：对声明 runnable 的维度实跑否证动作（注入故障→断言门禁 RC=1→还原），堵空壳门禁刷分。
+    # 任一漂移 → 非 0 退出阻断，防「多事实源漂移」复发。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify code-doc drift (ports / service table / maturity / responsibility)
+        run: bash scripts/check_code_doc_drift.sh
+
+      - name: Verify risk register consistency (status lexicon / struct_debt)
+        run: bash scripts/check_risk_register.sh
+
+      - name: Verify gates are not shells (meta-gate negative tests)
+        run: bash scripts/check_gate_selftest.sh
+
   trae-memory-baseline:
     name: Trae Memory & Baseline Guard
     runs-on: ubuntu-latest
@@ -156,8 +176,85 @@ jobs:
       - name: Verify Trae four-subsystem baseline (CI mode)
         run: bash scripts/check_trae_baseline.sh --ci
 
+      - name: Verify AI Vibe governance gates (CI mode)
+        run: bash scripts/check_vibe_gates.sh --ci --skip-baseline
+
+      - name: Verify Agent definition spec (frontmatter / tools / registry)
+        run: bash scripts/check_agent_spec.sh
+
       - name: Verify Trae memory health snapshot (CI mode)
         run: bash scripts/check_memory_health.sh --ci
+
+  vibe-l5-loop:
+    name: AI Vibe L5 Self-Loop Gate
+    runs-on: ubuntu-latest
+    # L5 自治闭环判据自证：把「L5=自治闭环」降维成机器可判定的结构谓词集合，
+    # 与 trae-memory-baseline 解耦为独立 job，便于在分支保护中单独标记 required。
+    # 运行时证据谓词（P10：需真实 G6 记录）不下沉 CI（scripts/.release_state 属运行时产物），
+    # 由 --require-runtime-evidence 在发布环境显式断言。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # 9 结构谓词：编排脑 / 五层状态机 / 触发式分派 / worktree 隔离 / 运行时门禁 /
+      # 治理门禁绿 / 度量闭环 / 前端门禁 / 门禁接线
+      - name: L5 self-loop predicate gate
+        run: bash scripts/check_vibe_l5.sh
+
+      # 度量闭环回归：断言 gate_pass_rate 不劣化、p0_pending 不上升（首轮建基线）
+      - name: Vibe metrics loop assert
+        run: bash scripts/vibe_metrics.sh --assert
+
+  spec-review-gate:
+    name: Independent Spec Review Gate (Boundary PRs)
+    runs-on: ubuntu-latest
+    # 仅 PR 触发：边界类变更（鉴权/越权/幂等/迁移/跨服务契约）必须有 AC 对齐报告
+    # 注意：需在 GitHub 分支保护中把本 job 标记为 required，才能阻断合并。
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify independent spec review coverage
+        env:
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash scripts/check_spec_review_gate.sh --base "origin/${{ github.event.pull_request.base.ref }}"
+
+  governance-gate-first:
+    name: Gate-First & ADR Discipline Gate
+    runs-on: ubuntu-latest
+    # 仅 PR 触发：
+    #  - 治理类变更（.trae 治理资产 / gates.json / check_*.sh）必须有「谓词+门禁脚本+度量字段」三件套（治 M2/M4）；
+    #  - 边界类变更（鉴权/越权/幂等/迁移/跨服务契约）必须留 ADR（治 G3）。
+    # 注意：需在 GitHub 分支保护中把本 job 标记为 required，才能阻断合并。
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify gate-first discipline (three-piece set)
+        env:
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash scripts/check_gate_first.sh --base "origin/${{ github.event.pull_request.base.ref }}"
+
+      - name: Verify ADR coverage for boundary changes
+        env:
+          GITHUB_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash scripts/check_adr_gate.sh --base "origin/${{ github.event.pull_request.base.ref }}"
 
   build-and-test:
     name: Build, Test and Code Analysis

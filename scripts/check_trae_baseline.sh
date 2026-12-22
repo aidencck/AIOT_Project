@@ -83,20 +83,23 @@ REQUIRED_FILES=(
   ".trae/templates/AGENT_TASK_CARD.md"
   ".trae/templates/RETROSPECTIVE_TEMPLATE.md"
   ".trae/templates/SKILL_TEMPLATE.md"
+  ".trae/templates/AGENT_TEMPLATE.md"
   ".trae/checklists/MCP_BASELINE.md"
   ".trae/checklists/RELEASE_ROLLBACK_LOOP.md"
   ".trae/checklists/SKILL_SCOPE.md"
+  ".trae/checklists/PERF_INDICATORS.md"
+  ".trae/checklists/GATE_FIRST.md"
   ".trae/knowledge/architecture-map.md"
   ".trae/knowledge/known-risks.md"
 )
 
-REQUIRED_SKILLS=(aiot-remote-dev aiot-security-audit aiot-schema-validator aiot-test-coverage aiot-system-boundary product-agent project-doc-agent)
+REQUIRED_SKILLS=(aiot-remote-dev aiot-security-audit aiot-consistency aiot-schema-validator aiot-test-coverage aiot-system-boundary product-agent product-prototype project-doc-agent)
 
-REQUIRED_AGENTS=(test-coverage-analyzer schema-validator security-auditor system-boundary-analyzer vibe-ops-master)
+REQUIRED_AGENTS=(test-coverage-analyzer schema-validator security-auditor system-boundary-analyzer consistency-analyzer vibe-ops-master prototype-designer spec-reviewer)
 
 REQUIRED_MCPS=(mcp_Memory mcp_Sequential_Thinking mcp_GitHub)
 
-# 总数 = 目录7 + 文件9 + Skill7 + remote-dev副本1 + Agent(存在+契约+cite)5*3 + 场景目录1 + MCP 3*3
+# 总数 = 目录7 + 文件12 + Skill9 + remote-dev副本1 + Agent(存在+契约+cite)8*3 + 场景目录1 + MCP 3*3
 # CI 模式：remote-dev 副本 / 场景目录 / MCP 为本机依赖，不计入
 if [ "$CI_MODE" -eq 1 ]; then
   TOTAL=$(( ${#REQUIRED_DIRS[@]} + ${#REQUIRED_FILES[@]} + ${#REQUIRED_SKILLS[@]} + ${#REQUIRED_AGENTS[@]}*3 ))
