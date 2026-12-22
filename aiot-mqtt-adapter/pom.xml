@@ -31,6 +31,17 @@
             <groupId>com.aiot.cloud</groupId>
             <artifactId>aiot-common</artifactId>
         </dependency>
+        <!-- 下行桥接：Redis Stream 消费 COMMAND_DISPATCH 事件 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+        </dependency>
+        <!-- 下行桥接：MQTT 客户端（EMQX 侧 publish），版本由本模块显式管理（父 POM 未纳入 dependencyManagement） -->
+        <dependency>
+            <groupId>org.eclipse.paho</groupId>
+            <artifactId>org.eclipse.paho.client.mqttv3</artifactId>
+            <version>1.2.5</version>
+        </dependency>
         <!-- Swagger / OpenAPI -->
         <dependency>
             <groupId>org.springdoc</groupId>

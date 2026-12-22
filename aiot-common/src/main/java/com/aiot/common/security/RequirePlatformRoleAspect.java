@@ -1,10 +1,7 @@
-package com.aiot.device.aspect;
+package com.aiot.common.security;
 
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
-import com.aiot.device.annotation.RequirePlatformRole;
-import com.aiot.device.security.PlatformRoleService;
-import com.aiot.device.utils.UserContext;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.annotation.Aspect;
@@ -16,6 +13,9 @@ import org.springframework.util.StringUtils;
 /**
  * 平台角色鉴权切面：拦截标注 {@link RequirePlatformRole} 的写端点，
  * 在方法执行前校验当前登录用户是否属平台管理员（阶段一，fail-closed）。
+ * <p>
+ * 身份来源为网关透传的 {@link RequestUserContext}（{@code com.aiot.common.security}），
+ * 由各服务继承的 {@code GatewayHeaderAuthInterceptor} 绑定，跨服务一致。
  */
 @Slf4j
 @Aspect
@@ -31,7 +31,7 @@ public class RequirePlatformRoleAspect {
 
     @Before("@annotation(requirePlatformRole)")
     public void before(JoinPoint joinPoint, RequirePlatformRole requirePlatformRole) {
-        UserContext.UserInfo user = UserContext.get();
+        RequestUserContext.UserInfo user = RequestUserContext.get();
         if (user == null || !StringUtils.hasText(user.getUserId())) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "缺少用户身份上下文");
         }

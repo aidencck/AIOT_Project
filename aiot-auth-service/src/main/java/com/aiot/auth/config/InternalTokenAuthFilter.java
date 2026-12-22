@@ -29,17 +29,17 @@ public class InternalTokenAuthFilter extends OncePerRequestFilter {
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
     private static final String INTERNAL_PATH_PATTERN = "/api/v1/internal/**";
     private static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
-    private static final int MIN_TOKEN_LENGTH = 24;
 
     @Value("${aiot.internal.token:${AIOT_INTERNAL_TOKEN:}}")
     private String internalToken;
 
     @PostConstruct
     public void validateToken() {
-        if (!StringUtils.hasText(internalToken) || internalToken.length() < MIN_TOKEN_LENGTH) {
+        // Implements [AC-2]：长度阈值与合规判定单源 InternalTokenUtils，消除与 aiot-common 的重复口径
+        if (!InternalTokenUtils.isConfigured(internalToken)) {
             throw new IllegalStateException(
                     "[FATAL] aiot.internal.token (AIOT_INTERNAL_TOKEN) must be configured, "
-                            + "minLength=" + MIN_TOKEN_LENGTH + ", actual="
+                            + "minLength=" + InternalTokenUtils.MIN_TOKEN_LENGTH + ", actual="
                             + (internalToken == null ? "null" : internalToken.length()));
         }
         log.info("InternalTokenAuthFilter initialized, token length={}", internalToken.length());

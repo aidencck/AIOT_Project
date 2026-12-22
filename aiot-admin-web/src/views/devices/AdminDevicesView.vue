@@ -1,9 +1,23 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue';
-import { createDevice, deleteDevice, getDevicePage } from '@/api/admin';
+import {
+  createDevice,
+  deleteDevice,
+  getDevice,
+  getDevicePage,
+  getDeviceShadow,
+  updateDevice,
+  updateDesiredShadow
+} from '@/api/admin';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/utils/error';
-import type { PageResponse, AdminDeviceRecord } from '@/types/admin';
+import type {
+  PageResponse,
+  AdminDeviceDetail,
+  AdminDeviceRecord,
+  DeviceShadow,
+  DeviceUpdateReq
+} from '@/types/admin';
 
 const authStore = useAuthStore();
 const loading = ref(false);
@@ -36,6 +50,25 @@ const createForm = reactive({
   gatewayId: '',
   firmwareVersion: ''
 });
+
+// 设备详情 / 编辑 / 影子面板状态
+const detailId = ref('');
+const detailLoading = ref(false);
+const detail = ref<AdminDeviceDetail | null>(null);
+const editForm = reactive<DeviceUpdateReq>({
+  deviceName: '',
+  globalDeviceId: '',
+  deviceSn: '',
+  authIdentity: '',
+  roomId: '',
+  gatewayId: '',
+  firmwareVersion: ''
+});
+const savingEdit = ref(false);
+const shadow = ref<DeviceShadow | null>(null);
+const shadowLoading = ref(false);
+const desiredJson = ref('');
+const savingDesired = ref(false);
 
 function setMessage(text: string, type: 'success' | 'error' = 'success') {
   message.value = text;
@@ -108,11 +141,120 @@ async function removeDevice(deviceId: string) {
   try {
     await deleteDevice(deviceId);
     setMessage('设备删除成功', 'success');
+    if (detailId.value === deviceId) closeDetail();
     await loadDevices();
   } catch (error) {
     setMessage(getErrorMessage(error), 'error');
   } finally {
     deletingId.value = '';
+  }
+}
+
+// Implements [DEV-15]：查看设备详情，GET /api/v1/devices/{deviceId}
+async function openDetail(deviceId: string) {
+  detailId.value = deviceId;
+  detailLoading.value = true;
+  try {
+    const resp = await getDevice(deviceId);
+    detail.value = resp;
+    // 同步填充编辑表单，供 DEV-16 更新设备属性
+    editForm.deviceName = resp.deviceName ?? '';
+    editForm.globalDeviceId = resp.globalDeviceId ?? '';
+    editForm.deviceSn = resp.deviceSn ?? '';
+    editForm.authIdentity = resp.authIdentity ?? '';
+    editForm.roomId = resp.roomId ?? '';
+    editForm.gatewayId = resp.gatewayId ?? '';
+    editForm.firmwareVersion = resp.firmwareVersion ?? '';
+    await loadShadow();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+function closeDetail() {
+  detailId.value = '';
+  detail.value = null;
+  shadow.value = null;
+  desiredJson.value = '';
+}
+
+// Implements [DEV-16]：更新设备属性，PUT /api/v1/devices/{deviceId}
+async function submitEdit() {
+  if (!detailId.value) return;
+  savingEdit.value = true;
+  try {
+    await updateDevice(detailId.value, {
+      deviceName: editForm.deviceName?.trim() || undefined,
+      globalDeviceId: editForm.globalDeviceId?.trim() || undefined,
+      deviceSn: editForm.deviceSn?.trim() || undefined,
+      authIdentity: editForm.authIdentity?.trim() || undefined,
+      roomId: editForm.roomId?.trim() || undefined,
+      gatewayId: editForm.gatewayId?.trim() || undefined,
+      firmwareVersion: editForm.firmwareVersion?.trim() || undefined
+    });
+    setMessage('设备属性更新成功', 'success');
+    await openDetail(detailId.value);
+    await loadDevices();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    savingEdit.value = false;
+  }
+}
+
+// Implements [DEV-18]：查看设备影子，GET /api/v1/devices/{deviceId}/shadow
+async function loadShadow() {
+  if (!detailId.value) return;
+  shadowLoading.value = true;
+  try {
+    shadow.value = await getDeviceShadow(detailId.value);
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    shadowLoading.value = false;
+  }
+}
+
+// Implements [DEV-19]：设置设备影子期望态，POST /api/v1/devices/{deviceId}/shadow/desired
+async function submitDesired() {
+  if (!detailId.value) return;
+  const raw = desiredJson.value.trim();
+  if (!raw) {
+    setMessage('desired 不能为空', 'error');
+    return;
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    setMessage('desired 必须是合法 JSON 对象', 'error');
+    return;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    setMessage('desired 必须是 JSON 对象', 'error');
+    return;
+  }
+  savingDesired.value = true;
+  try {
+    await updateDesiredShadow(detailId.value, parsed);
+    setMessage('期望态设置成功', 'success');
+    desiredJson.value = '';
+    await loadShadow();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    savingDesired.value = false;
+  }
+}
+
+function formatJson(value?: Record<string, unknown> | null) {
+  if (value == null) return '';
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
   }
 }
 
@@ -194,7 +336,14 @@ onMounted(() => {
             <td>{{ item.productKey || '-' }}</td>
             <td>{{ item.status ?? '-' }}</td>
             <td>{{ item.firmwareVersion || '-' }}</td>
-            <td>
+            <td class="action-cell">
+              <button
+                class="admin-button admin-button-secondary"
+                :disabled="detailLoading && detailId === item.id"
+                @click="openDetail(item.id)"
+              >
+                {{ detailLoading && detailId === item.id ? '加载中...' : '详情' }}
+              </button>
               <button
                 class="admin-button admin-button-secondary"
                 :disabled="deletingId === item.id"
@@ -207,6 +356,74 @@ onMounted(() => {
         </tbody>
       </table>
       <p class="table-footer">total={{ page.total }} pageNo={{ page.pageNo }} pageSize={{ page.pageSize }}</p>
+    </article>
+
+    <!-- DEV-15/16/18/19：设备详情 · 属性编辑 · 影子查看/设置面板 -->
+    <article v-if="detailId" class="panel">
+      <div class="panel-row">
+        <h4>设备详情 · {{ detail?.deviceName || detailId }}</h4>
+        <div class="action-cell">
+          <button class="admin-button admin-button-secondary" :disabled="detailLoading" @click="openDetail(detailId)">
+            {{ detailLoading ? '加载中...' : '刷新详情' }}
+          </button>
+          <button class="admin-button admin-button-secondary" @click="closeDetail">关闭</button>
+        </div>
+      </div>
+
+      <div class="form-grid">
+        <input class="admin-input" :value="detail?.id || detailId" readonly placeholder="设备ID" />
+        <input class="admin-input" :value="detail?.productKey || '-'" readonly placeholder="productKey" />
+        <input class="admin-input" :value="detail?.globalDeviceId || '-'" readonly placeholder="globalDeviceId" />
+        <input class="admin-input" :value="detail?.deviceSn || '-'" readonly placeholder="deviceSn" />
+        <input class="admin-input" :value="detail?.authIdentity || '-'" readonly placeholder="authIdentity" />
+        <input class="admin-input" :value="detail?.homeId || '-'" readonly placeholder="homeId" />
+        <input class="admin-input" :value="detail?.roomId || '-'" readonly placeholder="roomId" />
+        <input class="admin-input" :value="detail?.gatewayId || '-'" readonly placeholder="gatewayId" />
+        <input class="admin-input" :value="detail?.firmwareVersion || '-'" readonly placeholder="firmwareVersion" />
+        <input class="admin-input" :value="detail?.lastHeartbeatTime || '-'" readonly placeholder="lastHeartbeatTime" />
+      </div>
+
+      <h4 class="form-row">编辑设备属性</h4>
+      <div class="form-grid">
+        <input v-model="editForm.deviceName" class="admin-input" placeholder="deviceName" />
+        <input v-model="editForm.globalDeviceId" class="admin-input" placeholder="globalDeviceId" />
+        <input v-model="editForm.deviceSn" class="admin-input" placeholder="deviceSn" />
+        <input v-model="editForm.authIdentity" class="admin-input" placeholder="authIdentity" />
+        <input v-model="editForm.roomId" class="admin-input" placeholder="roomId" />
+        <input v-model="editForm.gatewayId" class="admin-input" placeholder="gatewayId" />
+        <input v-model="editForm.firmwareVersion" class="admin-input" placeholder="firmwareVersion" />
+      </div>
+      <div class="form-actions">
+        <button class="admin-button" :disabled="savingEdit" @click="submitEdit">
+          {{ savingEdit ? '保存中...' : '保存设备属性' }}
+        </button>
+      </div>
+
+      <h4 class="form-row">设备影子（desired / reported / delta / meta）</h4>
+      <div class="form-actions">
+        <button class="admin-button admin-button-secondary" :disabled="shadowLoading" @click="loadShadow">
+          {{ shadowLoading ? '加载中...' : '刷新影子' }}
+        </button>
+      </div>
+      <div class="form-grid">
+        <textarea class="admin-input admin-textarea" :value="formatJson(shadow?.desired)" readonly placeholder="desired（期望态）"></textarea>
+        <textarea class="admin-input admin-textarea" :value="formatJson(shadow?.reported)" readonly placeholder="reported（上报态）"></textarea>
+        <textarea class="admin-input admin-textarea" :value="formatJson(shadow?.delta)" readonly placeholder="delta（差异）"></textarea>
+        <textarea class="admin-input admin-textarea" :value="formatJson(shadow?.meta)" readonly placeholder="meta（元数据）"></textarea>
+      </div>
+
+      <h4 class="form-row">设置期望态（desired）</h4>
+      <textarea
+        v-model="desiredJson"
+        class="admin-input admin-textarea"
+        placeholder='期望态 JSON 对象，例如 {"power":1}'
+      ></textarea>
+      <div class="form-actions">
+        <button class="admin-button" :disabled="savingDesired" @click="submitDesired">
+          {{ savingDesired ? '提交中...' : '设置期望态' }}
+        </button>
+        <small class="table-footer">提交后自动刷新影子</small>
+      </div>
     </article>
   </section>
 </template>

@@ -61,7 +61,7 @@ public class AiMysqlRecordReader {
         long startedAt = System.nanoTime();
         try {
             List<AiDiagnosisRecord> rows = jdbcTemplate.query(
-                    "SELECT " + DIAGNOSIS_COLUMNS + " FROM ai_diagnosis_record WHERE diagnosis_id = ? LIMIT 1",
+                    "SELECT " + DIAGNOSIS_COLUMNS + " FROM ai_diagnosis_record WHERE diagnosis_id = ? AND is_deleted = 0 LIMIT 1",
                     diagnosisRowMapper,
                     diagnosisId
             );
@@ -83,7 +83,7 @@ public class AiMysqlRecordReader {
         long startedAt = System.nanoTime();
         try {
             List<AiDiagnosisRecord> rows = jdbcTemplate.query(
-                    "SELECT " + DIAGNOSIS_COLUMNS + " FROM ai_diagnosis_record WHERE event_id = ? AND scene_type = ? ORDER BY id ASC LIMIT 1",
+                    "SELECT " + DIAGNOSIS_COLUMNS + " FROM ai_diagnosis_record WHERE event_id = ? AND scene_type = ? AND is_deleted = 0 ORDER BY id ASC LIMIT 1",
                     diagnosisRowMapper,
                     eventId,
                     sceneType
@@ -106,7 +106,7 @@ public class AiMysqlRecordReader {
         try {
             List<AiFeedbackRecord> rows = jdbcTemplate.query(
                     "SELECT feedback_id, diagnosis_id, feedback_type, resolution_status, operator_id, resolution_note, created_at "
-                            + "FROM ai_feedback_record WHERE feedback_id = ? LIMIT 1",
+                            + "FROM ai_feedback_record WHERE feedback_id = ? AND is_deleted = 0 LIMIT 1",
                     feedbackRowMapper,
                     feedbackId
             );
@@ -129,7 +129,7 @@ public class AiMysqlRecordReader {
         try {
             List<AiFeedbackRecord> rows = jdbcTemplate.query(
                     "SELECT feedback_id, diagnosis_id, feedback_type, resolution_status, operator_id, resolution_note, created_at "
-                            + "FROM ai_feedback_record WHERE diagnosis_id = ? AND operator_id = ? ORDER BY id ASC LIMIT 1",
+                            + "FROM ai_feedback_record WHERE diagnosis_id = ? AND operator_id = ? AND is_deleted = 0 ORDER BY id ASC LIMIT 1",
                     feedbackRowMapper,
                     diagnosisId,
                     operatorId
@@ -154,7 +154,8 @@ public class AiMysqlRecordReader {
                     """
                             SELECT case_id, scene_type, symptom, root_cause, resolution, effectiveness_score, source_feedback_id, created_at
                             FROM ai_case_library
-                            WHERE (? IS NULL OR ? = '' OR scene_type = ?)
+                            WHERE is_deleted = 0
+                              AND (? IS NULL OR ? = '' OR scene_type = ?)
                             ORDER BY effectiveness_score DESC, created_at DESC
                             LIMIT ?
                             """,

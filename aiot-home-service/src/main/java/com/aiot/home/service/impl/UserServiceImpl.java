@@ -4,9 +4,13 @@ import com.aiot.common.api.ResultCode;
 import com.aiot.common.security.jwt.AiotJwtService;
 import com.aiot.common.exception.BusinessException;
 import com.aiot.common.tenant.TenantContext;
+import com.aiot.home.client.TenantProvisionClient;
+import com.aiot.home.dto.ChangePasswordReq;
 import com.aiot.home.dto.LoginReq;
 import com.aiot.home.dto.LoginResp;
 import com.aiot.home.dto.RegisterReq;
+import com.aiot.home.dto.UserUpdateReq;
+import com.aiot.home.dto.UserProfileResp;
 import com.aiot.home.entity.User;
 import com.aiot.home.repository.UserRepository;
 import com.aiot.home.service.UserService;
@@ -30,6 +34,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private AiotJwtService jwtService;
+
+    @Autowired
+    private TenantProvisionClient tenantProvisionClient;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -77,22 +84,100 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void register(RegisterReq req) {
-        // 检查手机号是否已注册
+        // 检查手机号是否已注册（phone 为全局账号语义，跨租户唯一）
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(User::getPhone, req.getPhone());
         if (userRepository.selectCount(wrapper) > 0) {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "手机号已被注册");
         }
 
-        User user = new User();
         String generatedId = IdWorker.getIdStr();
-        user.setId(generatedId);
-        user.setGlobalUserId(generatedId);
-        user.setPhone(req.getPhone());
-        user.setNickname(req.getNickname());
-        user.setPassword(PASSWORD_ENCODER.encode(req.getPassword()));
 
-        userRepository.insert(user);
+        // Implements [T3/P2]：注册写入真实 tenant_id（加入已有租户或新建个人租户），
+        // 消除 user_info.tenant_id 默认硬编码 'platform'。
+        String tenantId = tenantProvisionClient.provision(generatedId, req.getNickname(), req.getTenantId());
+
+        userRepository.insertWithTenant(
+                generatedId,
+                tenantId,
+                generatedId,
+                req.getPhone(),
+                PASSWORD_ENCODER.encode(req.getPassword()),
+                req.getNickname());
+    }
+
+    // Implements [user-home-rbac/T2] 查询当前登录用户资料；只暴露非敏感字段，禁止返回密码
+    @Override
+    public UserProfileResp getProfile(String userId) {
+        User user = userRepository.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
+        }
+        UserProfileResp resp = new UserProfileResp();
+        resp.setUserId(user.getId());
+        resp.setGlobalUserId(resolveGlobalUserId(user));
+        resp.setPhone(user.getPhone());
+        resp.setNickname(user.getNickname());
+        return resp;
+    }
+
+    // Implements [user-home-rbac/T2] 修改密码：校验原密码（BCrypt/历史 MD5），原密码错误返回明确失败码
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(String userId, ChangePasswordReq req) {
+        User user = userRepository.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
+        }
+        if (!matchesPassword(req.getOldPassword(), user.getPassword())) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "原密码错误");
+        }
+        user.setPassword(PASSWORD_ENCODER.encode(req.getNewPassword()));
+        userRepository.updateById(user);
+    }
+
+    // Implements [user-home-rbac/T2] 更新资料：手机号唯一性校验，与注册逻辑一致
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateProfile(String userId, UserUpdateReq req) {
+        User user = userRepository.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
+        }
+        if (req.getPhone() != null && !req.getPhone().isBlank() && !req.getPhone().equals(user.getPhone())) {
+            LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(User::getPhone, req.getPhone());
+            if (userRepository.selectCount(wrapper) > 0) {
+                throw new BusinessException(ResultCode.VALIDATE_FAILED, "手机号已被注册");
+            }
+            user.setPhone(req.getPhone());
+        }
+        if (req.getNickname() != null && !req.getNickname().isBlank()) {
+            user.setNickname(req.getNickname());
+        }
+        userRepository.updateById(user);
+    }
+
+    // Implements [user-home-rbac/T2] 注销：软删除（MyBatis-Plus logic-delete 置 is_deleted=1），保留审计，注销后无法再登录
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deactivate(String userId) {
+        User user = userRepository.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
+        }
+        userRepository.deleteById(userId);
+    }
+
+    private boolean matchesPassword(String rawPassword, String storedPassword) {
+        if (rawPassword == null || storedPassword == null) {
+            return false;
+        }
+        if (storedPassword.startsWith("$2")) {
+            return PASSWORD_ENCODER.matches(rawPassword, storedPassword);
+        }
+        String md5Password = DigestUtils.md5DigestAsHex(rawPassword.getBytes(StandardCharsets.UTF_8));
+        return md5Password.equals(storedPassword);
     }
 
     private String resolveGlobalUserId(User user) {

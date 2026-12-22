@@ -9,9 +9,14 @@ import com.aiot.rule.notify.NotificationMessage;
 import com.aiot.rule.notify.NotificationResult;
 import com.aiot.rule.security.WebhookUrlValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
 
 import java.util.concurrent.Executor;
 
@@ -215,6 +220,31 @@ class RuleActionExecutorTest {
 
         verify(notificationDispatchService).dispatch(any(NotificationMessage.class));
         verify(opsClosureService, never()).createAlarmAndWorkOrder(any(), any(), any());
+    }
+
+    @Test
+    void shouldLogErrorWithStructuredFieldsWhenNotifyDispatchFails() {
+        when(notificationDispatchService.dispatch(any(NotificationMessage.class)))
+                .thenReturn(NotificationResult.failure("WECOM", 3, "boom"));
+        RuleDefinition rule = rule("NOTIFY", "content-text");
+        DeviceEvent event = event(DeviceEventType.DEVICE_OFFLINE);
+
+        Logger logger = (Logger) LoggerFactory.getLogger(RuleActionExecutor.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            ruleActionExecutor.execute(rule, event);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list).anySatisfy(logEvent -> {
+            assertThat(logEvent.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(logEvent.getFormattedMessage())
+                    .contains("reason=SEND_FAILED", "ruleId=rule-1", "eventId=event-1",
+                            "channel=WECOM", "attempts=3", "error=boom");
+        });
     }
 
     private RuleDefinition rule(String actionType, String actionPayload) {

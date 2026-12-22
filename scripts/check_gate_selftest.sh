@@ -40,7 +40,7 @@ if [ -z "$GATE_RUNNABLE" ]; then
 fi
 
 # 本脚本实现了注入口的维度（与 SSOT 交集须完整，否则判漂移）
-IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure api_doc"
+IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure api_doc api_route api_error_code user_task_closure findings_triage"
 
 backup_file()  { cp "$1" "$1.selftest.bak"; }
 restore_file() { [ -f "$1.selftest.bak" ] && mv "$1.selftest.bak" "$1"; }
@@ -127,6 +127,52 @@ p=pathlib.Path("docs/api_index.md"); t=p.read_text(encoding="utf-8")
 assert "aiot-device-service" in t, "api_index.md 锚点缺失"
 p.write_text(t.rstrip("\n")+"\n- GHOST /api/v1/__selftest_ghost__\n",encoding="utf-8")' \
         "bash scripts/check_api_doc_drift.sh" 1 ;;
+    api_route)
+      # 从 SSOT 移除 dead_route_allowlist 的 /api/v1/auth/** → 该 `/api/` 谓词段（网关有谓词但
+      # manifest 无端点）成为未豁免死路由 → check_api_route_coverage.sh 的 DEAD_ROUTE 应触发 RC=1
+      # （治「网关死路由（恒 404）/ 端点未路由」漂移）
+      run_case api_route ".trae/governance/gates.json" '
+import json,pathlib
+p=pathlib.Path(".trae/governance/gates.json"); d=json.loads(p.read_text(encoding="utf-8"))
+al=d["drift"]["api_route"]["dead_route_allowlist"]
+assert "/api/v1/auth/**" in al, "auth 死路由 allowlist 缺失"
+al.remove("/api/v1/auth/**")
+p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")' \
+        "bash scripts/check_api_route_coverage.sh" 1 ;;
+    api_error_code)
+      # 篡改 docs/api_error_codes.md 中某条错误码（投影与 ResultCode.java 不一致）→
+      # check_error_code_doc.sh（内部 gen_error_codes.py --check）应触发 RC=1
+      # （治「错误码目录文档手改 / 与代码漂移」）
+      run_case api_error_code "docs/api_error_codes.md" '
+import pathlib
+p=pathlib.Path("docs/api_error_codes.md"); t=p.read_text(encoding="utf-8")
+assert "| 200 | SUCCESS |" in t, "api_error_codes.md 锚点缺失"
+p.write_text(t.replace("| 200 | SUCCESS |","| 999 | SUCCESS |",1),encoding="utf-8")' \
+        "bash scripts/check_error_code_doc.sh" 1 ;;
+    user_task_closure)
+      # 向用户任务注册表注入一条指向不存在文件的假证据 → 证据不可达 →
+      # check_user_task_closure.sh 的 T1 EVIDENCE 应触发 RC=1
+      # （治「用户任务有入口无结果回执 / 证据虚构」开环）
+      run_case user_task_closure ".trae/governance/user-task-register.json" '
+import json,pathlib
+p=pathlib.Path(".trae/governance/user-task-register.json"); d=json.loads(p.read_text(encoding="utf-8"))
+ts=d.get("tasks") or []
+t=next((x for x in ts if x.get("evidence")), None)
+assert t is not None,"无含 evidence 的任务"
+t["evidence"][0]={"kind":"test_file","ref":"scripts/__selftest_ghost__.sh"}
+p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")' \
+        "bash scripts/check_user_task_closure.sh" 1 ;;
+    findings_triage)
+      # 把 F1 的裁决列由合法枚举值改为非法值 → check_findings_triage.sh 的
+      # F0 SCHEMA（decision 不在枚举）应触发 RC=1
+      # （治「执行期发现台账写成自由文本 / 无裁决」开环）
+      run_case findings_triage ".trae/knowledge/known-risks.md" '
+import pathlib,re
+p=pathlib.Path(".trae/knowledge/known-risks.md"); t=p.read_text(encoding="utf-8")
+t2,n=re.subn(r"(^\| F1 \|.*?\| )defer( \|)", r"\g<1>⟨selftest-非法裁决⟩\g<2>", t, count=1, flags=re.M)
+assert n==1,"未匹配 F1 裁决列"
+p.write_text(t2,encoding="utf-8")' \
+        "bash scripts/check_findings_triage.sh" 1 ;;
     *)
       echo "  ! $1: 无注入口实现（SSOT 声明 runnable 但脚本缺失 → 漂移）"; return 2 ;;
   esac

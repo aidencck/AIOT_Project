@@ -47,14 +47,18 @@
       "name": "云端指令下发闭环（desired → downlink → ack → 影子收敛）",
       "must_have": true,
       "tasks": ["4.1", "4.2", "4.3"],
-      "matrix_key": "",
-      "closed": false,
-      "partial": true,
-      "why_open": "4.1 通道 + 4.2 指令回执/影子收敛已落地（device_command 表 + COMMAND_ACK → ACKED → reported 回写 + 端到端 IT）；4.3 千级设备并发 E2E 压测未落地 → 远程控制能力未闭环，禁止按『已交付』计。",
+      "matrix_key": "指令下发闭环",
+      "closed": true,
+      "partial": false,
       "evidence": [
         { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_10__device_command_loop.sql" },
         { "kind": "file", "ref": "aiot-device-service/src/test/java/com/aiot/device/service/impl/DeviceCommandLoopIntegrationTest.java" },
-        { "kind": "file", "ref": "edge/contracts/device_command.schema.json" }
+        { "kind": "file", "ref": "edge/contracts/device_command.schema.json" },
+        { "kind": "file", "ref": "scripts/test_command_loop_concurrency.sh" },
+        { "kind": "file", "ref": "aiot-mqtt-adapter/src/main/java/com/aiot/mqtt/service/DownlinkPublisher.java" },
+        { "kind": "file", "ref": "aiot-mqtt-adapter/src/main/java/com/aiot/mqtt/listener/CommandDispatchSubscriber.java" },
+        { "kind": "file", "ref": "aiot-common/src/main/java/com/aiot/common/config/RedisUtils.java" },
+        { "kind": "file", "ref": "aiot-device-service/src/main/java/com/aiot/device/service/impl/DeviceShadowServiceImpl.java" }
       ]
     },
     {
@@ -65,7 +69,8 @@
       "matrix_key": "规则执行闭环产品化",
       "closed": false,
       "partial": false,
-      "why_open": "数据域整体未交付（无 TSDB 落地）；D5 已落地遥测持久化(device_telemetry 表)+独立流(aiot:stream:telemetry)+按 type 分流，事件消费链路可运行。",
+      "why_open": "数据域整体未交付（无 TSDB 落地）；D5 已落地遥测持久化(device_telemetry 表)+独立流(aiot:stream:telemetry)+按 type 分流，事件消费链路可运行。 【2026-12-22 评审：冻结为 planned，退出交付门禁（must_have=false），决策见 docs/adr/0007-data-plane-freeze.md】",
+      "planned": true,
       "evidence": [
         { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_12__telemetry_persistence.sql" },
         { "kind": "file", "ref": "edge/contracts/telemetry_property_report.schema.json" }
@@ -79,7 +84,8 @@
       "matrix_key": "独立影子服务产品化",
       "closed": false,
       "partial": false,
-      "why_open": "影子域接口与完整业务闭环仍在演进。",
+      "why_open": "影子域接口与完整业务闭环仍在演进。 【2026-12-22 评审：冻结为 planned，退出交付门禁（must_have=false），决策见 docs/adr/0007-data-plane-freeze.md】",
+      "planned": true,
       "evidence": []
     },
     {
@@ -90,7 +96,8 @@
       "matrix_key": "独立消息适配",
       "closed": false,
       "partial": false,
-      "why_open": "模块存在（可运行冒烟），场景能力待补齐。",
+      "why_open": "模块存在（可运行冒烟），场景能力待补齐。 【2026-12-22 评审：冻结为 planned，退出交付门禁（must_have=false），决策见 docs/adr/0007-data-plane-freeze.md】",
+      "planned": true,
       "evidence": [
         { "kind": "file", "ref": "scripts/test_mqtt_data_parser_loop.sh" }
       ]
@@ -103,9 +110,38 @@
       "matrix_key": "Payload 解析引擎",
       "closed": false,
       "partial": false,
-      "why_open": "模块存在，物模型解析策略待补齐。",
+      "why_open": "模块存在，物模型解析策略待补齐。 【2026-12-22 评审：冻结为 planned，退出交付门禁（must_have=false），决策见 docs/adr/0007-data-plane-freeze.md】",
+      "planned": true,
       "evidence": [
         { "kind": "file", "ref": "scripts/test_mqtt_data_parser_loop.sh" }
+      ]
+    },
+    {
+      "id": "alert-notification",
+      "name": "告警通知到人（规则命中 → 通知中心 → 企业微信通道）",
+      "must_have": false,
+      "tasks": [],
+      "matrix_key": "规则通知到人",
+      "closed": true,
+      "partial": false,
+      "evidence": [
+        { "kind": "file", "ref": "aiot-rule-engine/src/main/java/com/aiot/rule/notify/NotificationDispatchService.java" },
+        { "kind": "file", "ref": "aiot-rule-engine/src/main/java/com/aiot/rule/notify/WeComRobotNotificationChannel.java" },
+        { "kind": "file", "ref": "aiot-rule-engine/src/test/java/com/aiot/rule/notify/NotificationDispatchServiceTest.java" }
+      ]
+    },
+    {
+      "id": "multi-tenant-isolation",
+      "name": "多租户隔离（tenant 表 + 全表 tenant_id + JWT claim + SQL 层强制）",
+      "must_have": false,
+      "tasks": [],
+      "matrix_key": "多租户隔离",
+      "closed": true,
+      "partial": false,
+      "evidence": [
+        { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_13__multi_tenant.sql" },
+        { "kind": "file", "ref": "aiot-common/src/test/java/com/aiot/common/tenant/TenantIsolationInterceptorTest.java" },
+        { "kind": "file", "ref": "docs/adr/0004-multi-tenant-isolation.md" }
       ]
     }
   ]

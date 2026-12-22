@@ -7,7 +7,9 @@ import com.aiot.device.service.ProvisionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +28,7 @@ import org.springframework.validation.annotation.Validated;
 @RestController
 @RequestMapping("/api/v1/provision")
 @Validated
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class ProvisionController {
 
     @Autowired
@@ -64,7 +67,7 @@ public class ProvisionController {
     /**
      * 设备端通过 Token 换取真实的 DeviceSecret 和 MQTT 接入点
      */
-    @Operation(summary = "兑换配网 Token", description = "设备端使用配网 Token 兑换设备凭证与 MQTT 接入点。")
+    @Operation(summary = "兑换配网 Token", description = "设备端使用配网 Token 兑换设备凭证与 MQTT 接入点。", security = {})
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
     @PostMapping("/exchange")

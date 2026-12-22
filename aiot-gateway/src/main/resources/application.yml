@@ -24,7 +24,7 @@ spring:
         - id: aiot-device-service # 设备管理服务路由唯一标识
           uri: lb://aiot-device-service # 通过 Nacos 服务发现负载均衡转发
           predicates: # 路由匹配条件，符合路径规则的请求转发
-            - Path=/api/v1/devices/**,/api/v1/ota/**,/api/v1/provision/**,/api/v1/products/**,/api/v1/admin-console/**,/admin,/admin/** # 设备管理、OTA升级、设备预调配、产品管理、后台管理、后台静态UI
+            - Path=/api/v1/devices/**,/api/v1/ota/**,/api/v1/provision/**,/api/v1/products/**,/api/v1/tenants/**,/api/v1/admin-console/**,/admin,/admin/** # 设备管理、OTA升级、设备预调配、产品管理、租户管理、后台管理、后台静态UI
           filters:
             - name: CircuitBreaker # 开启熔断器，防止设备服务故障拖垮网关
               args:

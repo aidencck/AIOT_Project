@@ -19,10 +19,18 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.IntConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,8 +38,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -257,6 +267,122 @@ class DeviceCommandServiceImplTest {
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> commandService.getCommand("dev-1", "cid-1"));
         assertEquals(ResultCode.FORBIDDEN, ex.getResultCode());
+    }
+
+    @Test
+    void markDispatched_shouldBackfillMessageId() {
+        when(deviceCommandRepository.updateMessageIdByCommandId("cid-1", "mid-1")).thenReturn(1);
+
+        boolean updated = commandService.markDispatched("cid-1", "mid-1");
+
+        assertTrue(updated);
+        verify(deviceCommandRepository).updateMessageIdByCommandId("cid-1", "mid-1");
+    }
+
+    @Test
+    void markDispatched_shouldReturnFalseWhenCommandNotFound() {
+        when(deviceCommandRepository.updateMessageIdByCommandId("missing", "mid-1")).thenReturn(0);
+
+        assertFalse(commandService.markDispatched("missing", "mid-1"));
+    }
+
+    @Test
+    void markDispatched_shouldRejectBlankMessageId() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> commandService.markDispatched("cid-1", " "));
+        assertEquals(ResultCode.VALIDATE_FAILED, ex.getResultCode());
+        verify(deviceCommandRepository, never()).updateMessageIdByCommandId(anyString(), anyString());
+    }
+
+    @Test
+    void concurrentDispatchAndAckShouldConvergeAllDevices() throws Exception {
+        // Implements [AC-4.3]：千级设备并发「下行(SHADOW_COMMAND_DISPATCH) → 回执(COMMAND_ACK) → 收敛」
+        // 等价断言（CI/本地可跑，无需真实栈）。校验：每台设备各落库一条指令、全部置 ACKED、
+        // reported 按设备无交叉回写（并发下不串扰）。
+        final int deviceCount = 1000;
+        final int threads = 32;
+
+        Map<String, DeviceCommand> insertedCommands = new ConcurrentHashMap<>();
+        Map<String, Map<String, Object>> reportedByDevice = new ConcurrentHashMap<>();
+
+        for (int i = 0; i < deviceCount; i++) {
+            String gid = "gdev-" + i;
+            when(deviceIdentityResolver.findByIdentity(gid)).thenReturn(device(gid));
+        }
+        // 捕获落库指令（并发安全），并使 handleAck 能按 commandId 取回
+        doAnswer(invocation -> {
+            DeviceCommand command = invocation.getArgument(0);
+            insertedCommands.put(command.getCommandId(), command);
+            return 1;
+        }).when(deviceCommandRepository).insert(any(DeviceCommand.class));
+        when(deviceCommandRepository.selectByCommandId(anyString()))
+                .thenAnswer(invocation -> insertedCommands.get(invocation.getArgument(0)));
+        doAnswer(invocation -> {
+            reportedByDevice.put(invocation.getArgument(0), invocation.getArgument(1));
+            return null;
+        }).when(deviceShadowService).updateReportedShadow(anyString(), any(), any());
+
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            // 阶段 1：并发下发（每台设备一个非空 delta → 产生一条下行指令）
+            runConcurrently(pool, deviceCount, i -> {
+                Map<String, Object> delta = new HashMap<>();
+                delta.put("power", i);
+                commandService.handleShadowDispatch(DeviceEvent.builder()
+                        .eventType(DeviceEventType.SHADOW_COMMAND_DISPATCH)
+                        .deviceId("gdev-" + i)
+                        .payload(delta)
+                        .build());
+            });
+            assertEquals(deviceCount, insertedCommands.size(), "每台设备应各落库一条下行指令");
+            verify(redisUtils, times(deviceCount)).addToStream(eq("aiot:stream:device-event"), any());
+
+            Map<String, DeviceCommand> commandByDevice = new HashMap<>();
+            insertedCommands.values().forEach(command -> commandByDevice.put(command.getDeviceId(), command));
+
+            // 阶段 2：并发回执（reported=desired → 触发 reported 回写）
+            runConcurrently(pool, deviceCount, i -> {
+                DeviceCommand command = commandByDevice.get("gdev-" + i);
+                Map<String, Object> reported = new HashMap<>();
+                reported.put("power", i);
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("commandId", command.getCommandId());
+                payload.put("status", "SUCCESS");
+                payload.put("reported", reported);
+                commandService.handleAck(DeviceEvent.builder()
+                        .eventType(DeviceEventType.COMMAND_ACK)
+                        .deviceId("gdev-" + i)
+                        .payload(payload)
+                        .build());
+            });
+        } finally {
+            pool.shutdownNow();
+        }
+
+        // 断言：全量指令 ACKED + 逐设备 reported 精确回写（收敛且无交叉污染）
+        insertedCommands.values().forEach(command ->
+                assertEquals("ACKED", command.getStatus(), "指令应全部收敛为 ACKED: " + command.getCommandId()));
+        assertEquals(deviceCount, reportedByDevice.size(), "每台设备都应完成 reported 回写");
+        for (int i = 0; i < deviceCount; i++) {
+            Map<String, Object> reported = reportedByDevice.get("gdev-" + i);
+            assertNotNull(reported, "设备 gdev-" + i + " 缺少 reported 回写");
+            assertEquals(i, ((Number) reported.get("power")).intValue(),
+                    "设备 gdev-" + i + " 的 reported 与其他设备串扰");
+        }
+    }
+
+    private void runConcurrently(ExecutorService pool, int count, IntConsumer task) throws Exception {
+        List<Future<?>> futures = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            final int index = i;
+            futures.add(pool.submit(() -> {
+                task.accept(index);
+                return null;
+            }));
+        }
+        for (Future<?> future : futures) {
+            future.get();
+        }
     }
 
     private Device device(String globalDeviceId) {

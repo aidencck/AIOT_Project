@@ -1,4 +1,4 @@
-package com.aiot.device.security;
+package com.aiot.common.security;
 
 import org.junit.jupiter.api.Test;
 

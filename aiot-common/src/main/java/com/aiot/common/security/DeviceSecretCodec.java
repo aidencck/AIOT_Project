@@ -3,6 +3,7 @@ package com.aiot.common.security;
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -32,7 +33,8 @@ import java.util.HexFormat;
  * </ul>
  *
  * <p>密钥来源：{@code aiot.security.device-secret-key}（环境变量 {@code AIOT_DEVICE_SECRET_KEY}）。
- * 未配置时降级为明文透传并打印告警——仅允许开发/联调使用，生产必须配置 ≥32 位强密钥。</p>
+ * 未配置时默认 fail-fast（拒绝降级明文落库）；仅当 {@code aiot.security.device-secret-required=false}
+ * 显式放行时，才降级为明文透传并打印告警——仅允许开发/联调使用，生产必须配置 ≥32 位强密钥。</p>
  */
 @Slf4j
 @Component
@@ -49,8 +51,15 @@ public class DeviceSecretCodec {
     private final SecretKeySpec key;
     private final boolean protectionEnabled;
 
-    public DeviceSecretCodec(@Value("${aiot.security.device-secret-key:}") String keyMaterial) {
+    // Implements [BO-8] 密钥缺失时 fail-fast（secretRequired=true 默认拒绝降级明文落库）
+    @Autowired
+    public DeviceSecretCodec(@Value("${aiot.security.device-secret-key:}") String keyMaterial,
+                             @Value("${aiot.security.device-secret-required:true}") boolean secretRequired) {
         if (!StringUtils.hasText(keyMaterial)) {
+            if (secretRequired) {
+                throw new IllegalStateException(
+                        "aiot.security.device-secret-key 未配置且 aiot.security.device-secret-required=true，拒绝降级明文落库");
+            }
             this.key = null;
             this.protectionEnabled = false;
             log.warn("[AC-4.2] aiot.security.device-secret-key 未配置，设备密钥将以明文落库；"
@@ -63,6 +72,14 @@ public class DeviceSecretCodec {
         }
         this.key = new SecretKeySpec(sha256(keyMaterial), "AES");
         this.protectionEnabled = true;
+    }
+
+    /**
+     * 便捷构造器（等价 {@code secretRequired=false}），仅供测试/显式降级场景使用；
+     * 生产装配请使用带 {@code secretRequired} 的构造器以保持 fail-fast 语义。
+     */
+    public DeviceSecretCodec(String keyMaterial) {
+        this(keyMaterial, false);
     }
 
     /** 是否启用密文落库保护（生产应始终为 true）。 */

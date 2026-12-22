@@ -1,5 +1,7 @@
 package com.aiot.rule;
 
+import io.swagger.v3.oas.annotations.OpenAPIDefinition;
+import io.swagger.v3.oas.annotations.info.Info;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -17,6 +19,13 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * 6. 容器就绪阶段：所有Bean初始化完成后，ApplicationContext刷新完成，应用开始对外提供服务，@EnableScheduling注解的定时任务开始按调度规则执行
  * 7. 容器销毁阶段：应用关闭时触发上下文销毁，调用DisposableBean的destroy()方法、@PreDestroy注解方法，释放Bean占用的资源，完成组件全生命周期的收尾
  */
+@OpenAPIDefinition(
+        info = @Info(
+                title = "AIoT Rule Engine API",
+                version = "v1",
+                description = "AI 规则引擎相关接口文档：AI 规则编排、智能诊断、死信处理与运维接口"
+        )
+)
 @SpringBootApplication(exclude = {DataSourceAutoConfiguration.class})
 @ComponentScan(basePackages = {"com.aiot"})
 @EnableScheduling

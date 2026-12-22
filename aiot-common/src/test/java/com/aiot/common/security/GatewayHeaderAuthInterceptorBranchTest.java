@@ -17,6 +17,8 @@ class GatewayHeaderAuthInterceptorBranchTest {
 
     private static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
     private static final String USER_ID_HEADER = "X-User-Id";
+    // 长度 ≥ InternalTokenUtils.MIN_TOKEN_LENGTH(24)，满足内部令牌最小长度阈值
+    private static final String VALID_TOKEN = "internal-secret-token-0123456789";
 
     private final GatewayHeaderAuthInterceptor interceptor = new GatewayHeaderAuthInterceptor();
 
@@ -39,15 +41,29 @@ class GatewayHeaderAuthInterceptorBranchTest {
 
     @Test
     void shouldLeaveContextEmptyForInternalRequestWithoutUserHeader() {
-        ReflectionTestUtils.setField(interceptor, "internalToken", "internal-secret");
+        ReflectionTestUtils.setField(interceptor, "internalToken", VALID_TOKEN);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI("/api/v1/internal/home/check");
-        request.addHeader(INTERNAL_TOKEN_HEADER, "internal-secret");
+        request.addHeader(INTERNAL_TOKEN_HEADER, VALID_TOKEN);
 
         boolean allowed = interceptor.preHandle(request, new MockHttpServletResponse(), new Object());
 
         assertTrue(allowed);
         assertNull(RequestUserContext.get());
+    }
+
+    // Implements [AC-1]：配置令牌短于阈值 → fail-closed（即便请求令牌与配置值一致也拒绝）
+    @Test
+    void shouldRejectWhenConfiguredTokenShorterThanMinLength() {
+        ReflectionTestUtils.setField(interceptor, "internalToken", "short-token");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/v1/internal/home/check");
+        request.addHeader(INTERNAL_TOKEN_HEADER, "short-token");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));
+
+        assertEquals(ResultCode.UNAUTHORIZED, ex.getResultCode());
     }
 
     @Test

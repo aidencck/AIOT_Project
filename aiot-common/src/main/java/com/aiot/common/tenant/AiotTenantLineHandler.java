@@ -1,5 +1,6 @@
 package com.aiot.common.tenant;
 
+import com.aiot.common.security.RequestUserContext;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.expression.Expression;
@@ -15,7 +16,12 @@ import java.util.Set;
  * MyBatis-Plus 多租户行级拦截规则（D4 数据层强制隔离）。
  *
  * <p>由 {@code TenantLineInnerInterceptor} 调用：为 SELECT/INSERT/UPDATE/DELETE 自动追加
- * {@code tenant_id = <当前租户>}；无租户上下文时旁路（保持后台/系统路径既有行为，回归不破）。</p>
+ * {@code tenant_id = <当前租户>}。无租户上下文时按调用来源区分（fail-closed）：</p>
+ * <ul>
+ *     <li>线程携带已鉴权请求身份（{@link RequestUserContext#get()} 非空但缺 {@code X-Tenant-Id}）→
+ *     直接抛 {@link IllegalStateException}，阻断跨租户越权查询，而非旁路所有表；</li>
+ *     <li>纯后台/系统线程（无请求身份）→ 旁路（保留 ADR-0004 后台旁路语义，回归不破）。</li>
+ * </ul>
  */
 @Slf4j
 public class AiotTenantLineHandler implements TenantLineHandler {
@@ -54,11 +60,14 @@ public class AiotTenantLineHandler implements TenantLineHandler {
         return TENANT_ID_COLUMN;
     }
 
-    // Implements [D4/W2.4] 无租户上下文 → 忽略所有表（旁路）；有上下文 → 仅忽略白名单表
+    // Implements [BO-3] 无租户上下文时 fail-closed：已鉴权请求缺租户头 → 抛异常；纯后台线程 → 旁路
     @Override
     public boolean ignoreTable(String tableName) {
         String tenant = TenantContext.get();
         if (!StringUtils.hasText(tenant)) {
+            if (RequestUserContext.get() != null) {
+                throw new IllegalStateException("租户上下文缺失：已鉴权请求必须携带 " + TenantContext.HEADER);
+            }
             return true;
         }
         return tableName != null && ignoreTables.contains(tableName.toLowerCase(Locale.ROOT));

@@ -193,6 +193,22 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
         return affected;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean markDispatched(String commandId, String messageId) {
+        // Implements [T1]：MQTT 桥接下行成功后回填 message_id（commandId 为幂等键，唯一命中条件）
+        if (!StringUtils.hasText(commandId) || !StringUtils.hasText(messageId)) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "commandId 与 messageId 不能为空");
+        }
+        int affected = deviceCommandRepository.updateMessageIdByCommandId(commandId, messageId);
+        if (affected <= 0) {
+            log.warn("Mark dispatched ignored, unknown command, commandId={}", commandId);
+            return false;
+        }
+        log.info("Command messageId backfilled, commandId={}, messageId={}", commandId, messageId);
+        return true;
+    }
+
     private String newCommandId() {
         return UUID.randomUUID().toString().replace("-", "");
     }

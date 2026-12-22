@@ -336,4 +336,23 @@ public class HomeServiceImpl implements HomeService {
     public boolean existsHome(String homeId) {
         return homeRepository.selectById(homeId) != null;
     }
+
+    // Implements [user-home-rbac/T2] 单家庭详情：二次校验归属，非本家庭成员不可见
+    @Override
+    public HomeResp getHomeDetail(String homeId, String userId) {
+        Home home = homeRepository.selectById(homeId);
+        if (home == null) {
+            throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "家庭不存在");
+        }
+        HomeMember member = getHomeMember(homeId, userId);
+        if (member == null) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "未加入该家庭");
+        }
+        HomeResp resp = new HomeResp();
+        resp.setId(home.getId());
+        resp.setName(home.getName());
+        resp.setLocation(home.getLocation());
+        resp.setRole(member.getRole());
+        return resp;
+    }
 }

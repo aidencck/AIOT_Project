@@ -27,6 +27,15 @@ import java.util.stream.Collectors;
 public class RuleLifecycleService {
 
     private static final String RULE_EXEC_IDEMPOTENCY_KEY_PREFIX = "aiot:rule:exec:idempotency:";
+
+    /**
+     * 规则动作类型白名单（唯一口径）：draftRule / updateRule 共用同一常量，
+     * 禁止出现第二份副本导致与 {@code RuleActionExecutor} 分派分支漂移。
+     * NOTIFY 由 RuleActionExecutor 实现（经通知中心下发），此处必须放行，否则 AC-Notify 不可达。
+     */
+    private static final Set<String> ALLOWED_ACTION_TYPES =
+            Set.of("WEBHOOK_POST", "ALARM_CREATE", "AI_DIAGNOSE", "ALERT_LOG", "NOTIFY");
+
     private final RuleDefinitionRepository ruleDefinitionRepository;
     private final RedisUtils redisUtils;
     private final RuleActionExecutor ruleActionExecutor;
@@ -60,7 +69,7 @@ public class RuleLifecycleService {
         String actionType = StringUtils.hasText(request.getActionType())
                 ? request.getActionType().trim().toUpperCase()
                 : "ALARM_CREATE";
-        if (!Set.of("WEBHOOK_POST", "ALARM_CREATE", "AI_DIAGNOSE", "ALERT_LOG").contains(actionType)) {
+        if (!ALLOWED_ACTION_TYPES.contains(actionType)) {
             throw new IllegalArgumentException("非法动作类型: " + actionType);
         }
         String actionPayload = StringUtils.hasText(request.getActionPayload())
@@ -116,7 +125,7 @@ public class RuleLifecycleService {
             throw new IllegalArgumentException("非法事件类型: " + eventType);
         }
         String actionType = request.getActionType().trim().toUpperCase();
-        if (!Set.of("WEBHOOK_POST", "ALARM_CREATE", "AI_DIAGNOSE", "ALERT_LOG").contains(actionType)) {
+        if (!ALLOWED_ACTION_TYPES.contains(actionType)) {
             throw new IllegalArgumentException("非法动作类型: " + actionType);
         }
         rule.setConditionEventType(eventType);

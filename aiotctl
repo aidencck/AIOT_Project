@@ -74,7 +74,8 @@ ${C_BOLD}【体检与验证】${C_RST}
 
 ${C_BOLD}【测试与演练】${C_RST}
   test communication|e2e|webhook|mqtt|shadow  E2E/MQTT/Webhook/影子设备
-  drill rollback|canary|inject-fault|load-verify   发布/回滚/故障注入/负载正确性演练
+  drill rollback|canary|inject-fault|load-verify|command-loop   发布/回滚/故障注入/负载正确性/指令闭环并发演练
+  perf nightly-baseline|ci-smoke [total] [concurrency] [device_pool]  真实压测+assert_perf_gate 断言(需 AIOT_EMQX_WEBHOOK_SECRET)
   ai  seed|verify|flow                        AI持久化种子/校验/业务链路
 
 ${C_BOLD}【运维】${C_RST}
@@ -556,6 +557,22 @@ cmd_drill() {
     canary)        cmd_canary staging aiot-home-service canary-test ;;
     inject-fault)  (cd "$AIOT_ROOT_DIR" && bash scripts/inject_fault.sh "$@") ;;
     load-verify)   (cd "$AIOT_ROOT_DIR" && bash scripts/verify_drill_load_correctness.sh "$@") ;;
+    command-loop)  (cd "$AIOT_ROOT_DIR" && bash scripts/test_command_loop_concurrency.sh "$@") ;;
+    *) usage; exit 2 ;;
+  esac
+}
+
+# 性能门禁命令入口：产出真实 nightly-baseline 压测证据并执行 assert_perf_gate 断言
+# 第一性原理：稳定性验收必须有真实、可复现、可机读的压测样本，严禁臆造任何性能数字
+# 核心功能：转发到 scripts/perf/run_nightly_baseline.sh → 打负载 → 落盘报告 → 断言 profile（阈值 SSOT 在 assert_perf_gate.py）
+# 风险：目标 auth 服务未就绪或 AIOT_EMQX_WEBHOOK_SECRET 缺失会导致压测失败；指标不达标会非 0 退出（属预期止损，不得调参）
+# 收益：一条命令产出 A08 稳定性验收所需证据，CI 与本机同口径
+# 灵活性：透传 total/concurrency/device_pool，profile 可切 ci-smoke/nightly-baseline
+cmd_perf() {
+  local p="${1:-nightly-baseline}"; shift || true
+  case "$p" in
+    nightly-baseline|ci-smoke)
+      (cd "$AIOT_ROOT_DIR" && bash scripts/perf/run_nightly_baseline.sh "$p" "$@") ;;
     *) usage; exit 2 ;;
   esac
 }
@@ -742,6 +759,6 @@ case "$sub" in
   doctor|verify|verify-app|logs|ps|down|release-health) "cmd_${sub}" "$@" ;;
   vibe-metrics|vibe-l5|frontend-gate) "cmd_${sub}" "$@" ;;
   log-query) cmd_log-query "$@" ;;
-  test|drill|ai|observability|jvm-diagnostics|docker-ops) "cmd_${sub}" "$@" ;;
+  test|drill|ai|observability|jvm-diagnostics|docker-ops|perf) "cmd_${sub}" "$@" ;;
   *) log::fatal "unknown command: $sub  (see ./aiotctl help)" ;;
 esac

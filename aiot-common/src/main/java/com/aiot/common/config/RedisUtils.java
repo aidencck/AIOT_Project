@@ -83,6 +83,16 @@ public class RedisUtils {
         return String.format("aiot:%s:%s:%s", module, entity, id);
     }
 
+    /**
+     * 构建「全局唯一实体」Key（恒定旧格式，不参与租户前缀）。
+     * <p>语义：以「全局唯一 id」（如 deviceId）为标识的状态，必须对所有写入路径产生同一 Key。
+     * 否则同一实体在带租户上下文的 HTTP 路径与不带上下文的 Stream 消费路径会落到不同 Key，
+     * 导致读写永不收敛（见 known-risks R6 设备影子 key 前缀分裂）。</p>
+     */
+    public String buildGlobalKey(String module, String entity, String id) {
+        return String.format("aiot:%s:%s:%s", module, entity, id);
+    }
+
     public void set(String key, Object value) {
         redisTemplate.opsForValue().set(key, value);
     }

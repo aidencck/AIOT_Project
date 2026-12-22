@@ -34,6 +34,11 @@
             <artifactId>spring-boot-starter-validation</artifactId>
             <optional>true</optional>
         </dependency>
+        <!-- 支撑 com.aiot.common.security 中的平台角色鉴权切面（@Aspect/@Before/@Order） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
         <!-- OpenAPI/Swagger 注解与模型类，供各服务复用统一鉴权方案，optional 不强制传递 -->
         <dependency>
             <groupId>org.springdoc</groupId>

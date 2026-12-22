@@ -5,7 +5,7 @@
 本索引由 `scripts/gen_api_manifest.py` 从各服务 Controller 源（`**/src/main/java/**/controller/*Controller.java`）派生，
 是 API 契约的**全端点视图**，供 `scripts/check_api_doc_drift.sh` 做 COVERAGE=1.0 校验。修改 Controller 后须重跑生成器并同步本文件。
 
-端点总数：**99**，服务数：**6**。
+端点总数：**116**，服务数：**6**。
 
 ## aiot-auth-service（2）
 
@@ -24,7 +24,7 @@
 | POST | `/api/v1/internal/knowledge/search` | `InternalKnowledgeController` |
 | POST | `/api/v1/internal/parser/messages` | `InternalParserController` |
 
-## aiot-device-service（44）
+## aiot-device-service（56）
 
 | Method | Path | Controller |
 | --- | --- | --- |
@@ -52,11 +52,13 @@
 | GET | `/api/v1/devices/{deviceId}/telemetry` | `DeviceTelemetryController` |
 | GET | `/api/v1/internal/ai/devices/{deviceId}/context` | `InternalAiContextController` |
 | GET | `/api/v1/internal/ai/devices/{deviceId}/runtime-context` | `InternalAiContextController` |
+| POST | `/api/v1/internal/devices/commands/{commandId}/dispatched` | `InternalDeviceCommandController` |
 | GET | `/api/v1/internal/devices/status/summary` | `InternalDeviceStatusSummaryController` |
 | POST | `/api/v1/internal/devices/unbind/home/{homeId}` | `InternalDeviceCompensationController` |
 | POST | `/api/v1/internal/devices/unbind/room/{roomId}` | `InternalDeviceCompensationController` |
 | POST | `/api/v1/internal/devices/{deviceId}/status` | `InternalDeviceStatusController` |
 | POST | `/api/v1/internal/ota/tasks/{taskId}/devices/{deviceId}/report` | `InternalOtaController` |
+| POST | `/api/v1/internal/tenants/provision` | `InternalTenantController` |
 | GET | `/api/v1/ota/firmware-packages` | `OtaController` |
 | POST | `/api/v1/ota/firmware-packages` | `OtaController` |
 | DELETE | `/api/v1/ota/firmware-packages/{packageId}` | `OtaController` |
@@ -72,14 +74,25 @@
 | POST | `/api/v1/provision/exchange` | `ProvisionController` |
 | GET | `/api/v1/provision/token` | `ProvisionController` |
 | POST | `/api/v1/provision/token` | `ProvisionController` |
+| GET | `/api/v1/tenants` | `TenantController` |
+| POST | `/api/v1/tenants` | `TenantController` |
+| DELETE | `/api/v1/tenants/{tenantId}` | `TenantController` |
+| GET | `/api/v1/tenants/{tenantId}` | `TenantController` |
+| PUT | `/api/v1/tenants/{tenantId}` | `TenantController` |
+| GET | `/api/v1/tenants/{tenantId}/members` | `TenantController` |
+| POST | `/api/v1/tenants/{tenantId}/members` | `TenantController` |
+| DELETE | `/api/v1/tenants/{tenantId}/members/{userId}` | `TenantController` |
+| PUT | `/api/v1/tenants/{tenantId}/members/{userId}/role` | `TenantController` |
+| POST | `/api/v1/tenants/{tenantId}/switch` | `TenantController` |
 
-## aiot-home-service（17）
+## aiot-home-service（22）
 
 | Method | Path | Controller |
 | --- | --- | --- |
 | GET | `/api/v1/homes` | `HomeController` |
 | POST | `/api/v1/homes` | `HomeController` |
 | DELETE | `/api/v1/homes/{homeId}` | `HomeController` |
+| GET | `/api/v1/homes/{homeId}` | `HomeController` |
 | PUT | `/api/v1/homes/{homeId}` | `HomeController` |
 | GET | `/api/v1/homes/{homeId}/members` | `HomeController` |
 | POST | `/api/v1/homes/{homeId}/members` | `HomeController` |
@@ -93,6 +106,10 @@
 | DELETE | `/api/v1/rooms/{roomId}` | `RoomController` |
 | PUT | `/api/v1/rooms/{roomId}` | `RoomController` |
 | POST | `/api/v1/users/login` | `UserController` |
+| DELETE | `/api/v1/users/me` | `UserController` |
+| GET | `/api/v1/users/me` | `UserController` |
+| PUT | `/api/v1/users/me` | `UserController` |
+| PUT | `/api/v1/users/me/password` | `UserController` |
 | POST | `/api/v1/users/register` | `UserController` |
 
 ## aiot-mqtt-adapter（1）
@@ -135,3 +152,16 @@
 | DELETE | `/api/v1/ops/dlq` | `DeadLetterController` |
 | GET | `/api/v1/ops/dlq` | `DeadLetterController` |
 | POST | `/api/v1/ops/dlq/{recordId}/replay` | `DeadLetterController` |
+
+## 服务 OpenAPI 定义核对（含 Controller 的服务）
+
+含 Controller 的服务是否均有类级 `@OpenAPIDefinition`（SSOT：各服务 `*Application.java`）：**是**（全部齐备）。
+
+| Service | 含 Controller | @OpenAPIDefinition |
+| --- | --- | --- |
+| aiot-auth-service | 是 | 是 |
+| aiot-data-parser | 是 | 是 |
+| aiot-device-service | 是 | 是 |
+| aiot-home-service | 是 | 是 |
+| aiot-mqtt-adapter | 是 | 是 |
+| aiot-rule-engine | 是 | 是 |

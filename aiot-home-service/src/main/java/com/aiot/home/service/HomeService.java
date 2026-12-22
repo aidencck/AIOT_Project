@@ -52,6 +52,11 @@ public interface HomeService {
     void updateHome(String homeId, HomeUpdateReq req, String userId);
 
     /**
+     * 查询单个家庭详情（需二次校验归属：仅家庭成员可见）
+     */
+    HomeResp getHomeDetail(String homeId, String userId);
+
+    /**
      * 校验家庭是否存在
      */
     boolean existsHome(String homeId);

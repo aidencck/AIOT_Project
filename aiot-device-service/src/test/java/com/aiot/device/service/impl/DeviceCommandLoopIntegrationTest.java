@@ -65,6 +65,10 @@ class DeviceCommandLoopIntegrationTest {
         when(redisUtils.buildKey(anyString(), anyString(), anyString()))
                 .thenAnswer(invocation -> String.format("aiot:%s:%s:%s",
                         invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
+        // Implements [R6] 影子 key 全局唯一（不带租户前缀）：读写统一走 buildGlobalKey，测试需同步 stub
+        when(redisUtils.buildGlobalKey(anyString(), anyString(), anyString()))
+                .thenAnswer(invocation -> String.format("aiot:%s:%s:%s",
+                        invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
         redisTemplate = mock(RedisTemplate.class);
         stringRedisTemplate = mock(StringRedisTemplate.class);
         hashOps = mock(HashOperations.class);

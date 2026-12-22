@@ -1,6 +1,48 @@
 {
-  "_comment": "AIOT-GEN: api-endpoints（source: **/src/main/java/**/controller/*Controller.java）。由 scripts/gen_api_manifest.py 生成，禁止手改。键序：service/path/http_method/controller/line。",
-  "count": 99,
+  "_comment": "AIOT-GEN: api-endpoints（source: **/src/main/java/**/controller/*Controller.java）。由 scripts/gen_api_manifest.py 生成，禁止手改。顶层键序：count/services/endpoints；endpoint 键序：service/controller/http_method/path/java_file/line/tag/hidden/security；services 元素键序：service/openapi_definition/has_controllers。",
+  "count": 116,
+  "services": [
+    {
+      "service": "aiot-auth-service",
+      "openapi_definition": true,
+      "has_controllers": true
+    },
+    {
+      "service": "aiot-data-parser",
+      "openapi_definition": true,
+      "has_controllers": true
+    },
+    {
+      "service": "aiot-device-service",
+      "openapi_definition": true,
+      "has_controllers": true
+    },
+    {
+      "service": "aiot-gateway",
+      "openapi_definition": false,
+      "has_controllers": false
+    },
+    {
+      "service": "aiot-home-service",
+      "openapi_definition": true,
+      "has_controllers": true
+    },
+    {
+      "service": "aiot-mqtt-adapter",
+      "openapi_definition": true,
+      "has_controllers": true
+    },
+    {
+      "service": "aiot-rule-engine",
+      "openapi_definition": true,
+      "has_controllers": true
+    },
+    {
+      "service": "aiot-shadow-service",
+      "openapi_definition": false,
+      "has_controllers": false
+    }
+  ],
   "endpoints": [
     {
       "service": "aiot-auth-service",
@@ -8,7 +50,10 @@
       "http_method": "POST",
       "path": "/api/v1/emqx/auth",
       "java_file": "aiot-auth-service/src/main/java/com/aiot/auth/controller/EmqxAuthController.java",
-      "line": 32
+      "line": 32,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-auth-service",
@@ -16,7 +61,10 @@
       "http_method": "POST",
       "path": "/api/v1/emqx/webhook",
       "java_file": "aiot-auth-service/src/main/java/com/aiot/auth/controller/EmqxAuthController.java",
-      "line": 42
+      "line": 42,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-data-parser",
@@ -24,7 +72,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/knowledge/import-docs",
       "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
-      "line": 56
+      "line": 49,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-data-parser",
@@ -32,7 +83,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/knowledge/rebuild",
       "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
-      "line": 48
+      "line": 44,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-data-parser",
@@ -40,7 +94,10 @@
       "http_method": "GET",
       "path": "/api/v1/internal/knowledge/registry",
       "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
-      "line": 64
+      "line": 54,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-data-parser",
@@ -48,7 +105,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/knowledge/search",
       "java_file": "aiot-data-parser/src/main/java/com/aiot/data/knowledge/controller/InternalKnowledgeController.java",
-      "line": 40
+      "line": 39,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-data-parser",
@@ -56,7 +116,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/parser/messages",
       "java_file": "aiot-data-parser/src/main/java/com/aiot/data/controller/InternalParserController.java",
-      "line": 31
+      "line": 30,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -64,7 +127,10 @@
       "http_method": "GET",
       "path": "/admin",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminUiController.java",
-      "line": 15
+      "line": 18,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -72,7 +138,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/ai/evals/regression-gate",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 94
+      "line": 97,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -80,7 +149,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/ai/persistence/business-live-flow",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 102
+      "line": 105,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -88,7 +160,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/ai/persistence/history/detail",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 117
+      "line": 120,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -96,7 +171,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/ai/persistence/query",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 109
+      "line": 112,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -104,7 +182,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/devices/page",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 76
+      "line": 79,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -112,7 +193,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/latest-closure",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 66
+      "line": 69,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -120,7 +204,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/ota/tasks/page",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 86
+      "line": 89,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -128,7 +215,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/overview",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 58
+      "line": 61,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -136,7 +226,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin-console/workbench",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/AdminConsoleController.java",
-      "line": 50
+      "line": 53,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -144,7 +237,10 @@
       "http_method": "GET",
       "path": "/api/v1/devices",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
-      "line": 71
+      "line": 74,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -152,7 +248,10 @@
       "http_method": "POST",
       "path": "/api/v1/devices",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
-      "line": 53
+      "line": 56,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -160,7 +259,10 @@
       "http_method": "GET",
       "path": "/api/v1/devices/page",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
-      "line": 81
+      "line": 84,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -168,7 +270,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/devices/{deviceId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
-      "line": 105
+      "line": 108,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -176,7 +281,10 @@
       "http_method": "GET",
       "path": "/api/v1/devices/{deviceId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
-      "line": 63
+      "line": 66,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -184,7 +292,10 @@
       "http_method": "PUT",
       "path": "/api/v1/devices/{deviceId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceController.java",
-      "line": 94
+      "line": 97,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -192,7 +303,10 @@
       "http_method": "POST",
       "path": "/api/v1/devices/{deviceId}/commands",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceCommandController.java",
-      "line": 40
+      "line": 43,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -200,7 +314,10 @@
       "http_method": "GET",
       "path": "/api/v1/devices/{deviceId}/commands/{commandId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceCommandController.java",
-      "line": 50
+      "line": 53,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -208,7 +325,10 @@
       "http_method": "GET",
       "path": "/api/v1/devices/{deviceId}/shadow",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceShadowController.java",
-      "line": 39
+      "line": 42,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -216,7 +336,10 @@
       "http_method": "POST",
       "path": "/api/v1/devices/{deviceId}/shadow/desired",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceShadowController.java",
-      "line": 49
+      "line": 52,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -224,7 +347,10 @@
       "http_method": "POST",
       "path": "/api/v1/devices/{deviceId}/shadow/reported",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceShadowController.java",
-      "line": 62
+      "line": 65,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -232,7 +358,10 @@
       "http_method": "GET",
       "path": "/api/v1/devices/{deviceId}/telemetry",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/DeviceTelemetryController.java",
-      "line": 39
+      "line": 42,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -240,7 +369,10 @@
       "http_method": "GET",
       "path": "/api/v1/internal/ai/devices/{deviceId}/context",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalAiContextController.java",
-      "line": 28
+      "line": 28,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -248,7 +380,21 @@
       "http_method": "GET",
       "path": "/api/v1/internal/ai/devices/{deviceId}/runtime-context",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalAiContextController.java",
-      "line": 34
+      "line": 34,
+      "tag": false,
+      "hidden": true,
+      "security": false
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalDeviceCommandController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/devices/commands/{commandId}/dispatched",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceCommandController.java",
+      "line": 35,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -256,7 +402,10 @@
       "http_method": "GET",
       "path": "/api/v1/internal/devices/status/summary",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceStatusSummaryController.java",
-      "line": 20
+      "line": 20,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -264,7 +413,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/devices/unbind/home/{homeId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceCompensationController.java",
-      "line": 26
+      "line": 26,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -272,7 +424,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/devices/unbind/room/{roomId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceCompensationController.java",
-      "line": 32
+      "line": 32,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -280,7 +435,10 @@
       "http_method": "POST",
       "path": "/api/v1/internal/devices/{deviceId}/status",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalDeviceStatusController.java",
-      "line": 29
+      "line": 29,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -288,7 +446,21 @@
       "http_method": "POST",
       "path": "/api/v1/internal/ota/tasks/{taskId}/devices/{deviceId}/report",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalOtaController.java",
-      "line": 27
+      "line": 27,
+      "tag": false,
+      "hidden": true,
+      "security": false
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "InternalTenantController",
+      "http_method": "POST",
+      "path": "/api/v1/internal/tenants/provision",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/InternalTenantController.java",
+      "line": 31,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-device-service",
@@ -296,7 +468,10 @@
       "http_method": "GET",
       "path": "/api/v1/ota/firmware-packages",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 50
+      "line": 55,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -304,7 +479,10 @@
       "http_method": "POST",
       "path": "/api/v1/ota/firmware-packages",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 43
+      "line": 48,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -312,7 +490,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/ota/firmware-packages/{packageId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 58
+      "line": 64,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -320,7 +501,10 @@
       "http_method": "GET",
       "path": "/api/v1/ota/tasks",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 94
+      "line": 100,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -328,7 +512,10 @@
       "http_method": "POST",
       "path": "/api/v1/ota/tasks",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 67
+      "line": 73,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -336,7 +523,10 @@
       "http_method": "GET",
       "path": "/api/v1/ota/tasks/{taskId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 76
+      "line": 82,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -344,7 +534,10 @@
       "http_method": "POST",
       "path": "/api/v1/ota/tasks/{taskId}/cancel",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/OtaController.java",
-      "line": 85
+      "line": 91,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -352,7 +545,10 @@
       "http_method": "GET",
       "path": "/api/v1/products",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
-      "line": 52
+      "line": 55,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -360,7 +556,10 @@
       "http_method": "POST",
       "path": "/api/v1/products",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
-      "line": 44
+      "line": 47,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -368,7 +567,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/products/{productKey}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
-      "line": 69
+      "line": 72,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -376,7 +578,10 @@
       "http_method": "GET",
       "path": "/api/v1/products/{productKey}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
-      "line": 60
+      "line": 63,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -384,7 +589,10 @@
       "http_method": "PUT",
       "path": "/api/v1/products/{productKey}/thing-model",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProductController.java",
-      "line": 80
+      "line": 83,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -392,7 +600,10 @@
       "http_method": "POST",
       "path": "/api/v1/provision/exchange",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProvisionController.java",
-      "line": 70
+      "line": 73,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -400,7 +611,10 @@
       "http_method": "GET",
       "path": "/api/v1/provision/token",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProvisionController.java",
-      "line": 56
+      "line": 59,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-device-service",
@@ -408,7 +622,120 @@
       "http_method": "POST",
       "path": "/api/v1/provision/token",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/ProvisionController.java",
-      "line": 40
+      "line": 43,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "GET",
+      "path": "/api/v1/tenants",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 70,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "POST",
+      "path": "/api/v1/tenants",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 60,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "DELETE",
+      "path": "/api/v1/tenants/{tenantId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 101,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "GET",
+      "path": "/api/v1/tenants/{tenantId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 79,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "PUT",
+      "path": "/api/v1/tenants/{tenantId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 89,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "GET",
+      "path": "/api/v1/tenants/{tenantId}/members",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 125,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "POST",
+      "path": "/api/v1/tenants/{tenantId}/members",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 114,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "DELETE",
+      "path": "/api/v1/tenants/{tenantId}/members/{userId}",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 148,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "PUT",
+      "path": "/api/v1/tenants/{tenantId}/members/{userId}/role",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 135,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
+      "http_method": "POST",
+      "path": "/api/v1/tenants/{tenantId}/switch",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 161,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -416,7 +743,10 @@
       "http_method": "GET",
       "path": "/api/v1/homes",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 68
+      "line": 71,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -424,7 +754,10 @@
       "http_method": "POST",
       "path": "/api/v1/homes",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 56
+      "line": 59,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -432,7 +765,21 @@
       "http_method": "DELETE",
       "path": "/api/v1/homes/{homeId}",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 81
+      "line": 98,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "HomeController",
+      "http_method": "GET",
+      "path": "/api/v1/homes/{homeId}",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
+      "line": 84,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -440,7 +787,10 @@
       "http_method": "PUT",
       "path": "/api/v1/homes/{homeId}",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 108
+      "line": 125,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -448,7 +798,10 @@
       "http_method": "GET",
       "path": "/api/v1/homes/{homeId}/members",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 94
+      "line": 111,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -456,7 +809,10 @@
       "http_method": "POST",
       "path": "/api/v1/homes/{homeId}/members",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 124
+      "line": 141,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -464,7 +820,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/homes/{homeId}/members/{userId}",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 157
+      "line": 174,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -472,7 +831,10 @@
       "http_method": "PUT",
       "path": "/api/v1/homes/{homeId}/members/{userId}/role",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 140
+      "line": 157,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -480,7 +842,10 @@
       "http_method": "GET",
       "path": "/api/v1/homes/{homeId}/permission/check",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/HomeController.java",
-      "line": 171
+      "line": 188,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -488,7 +853,10 @@
       "http_method": "GET",
       "path": "/api/v1/internal/homes/{homeId}/permission/check",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/InternalHomeController.java",
-      "line": 42
+      "line": 42,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-home-service",
@@ -496,7 +864,10 @@
       "http_method": "GET",
       "path": "/api/v1/internal/homes/{homeId}/relation/check",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/InternalHomeController.java",
-      "line": 53
+      "line": 53,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-home-service",
@@ -504,7 +875,10 @@
       "http_method": "GET",
       "path": "/api/v1/rooms",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
-      "line": 62
+      "line": 65,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -512,7 +886,10 @@
       "http_method": "POST",
       "path": "/api/v1/rooms",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
-      "line": 49
+      "line": 52,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -520,7 +897,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/rooms/{roomId}",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
-      "line": 94
+      "line": 97,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -528,7 +908,10 @@
       "http_method": "PUT",
       "path": "/api/v1/rooms/{roomId}",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/RoomController.java",
-      "line": 76
+      "line": 79,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -536,7 +919,54 @@
       "http_method": "POST",
       "path": "/api/v1/users/login",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
-      "line": 43
+      "line": 55,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "UserController",
+      "http_method": "DELETE",
+      "path": "/api/v1/users/me",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
+      "line": 91,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "UserController",
+      "http_method": "GET",
+      "path": "/api/v1/users/me",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
+      "line": 63,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "UserController",
+      "http_method": "PUT",
+      "path": "/api/v1/users/me",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
+      "line": 82,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-home-service",
+      "controller": "UserController",
+      "http_method": "PUT",
+      "path": "/api/v1/users/me/password",
+      "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
+      "line": 72,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-home-service",
@@ -544,7 +974,10 @@
       "http_method": "POST",
       "path": "/api/v1/users/register",
       "java_file": "aiot-home-service/src/main/java/com/aiot/home/controller/UserController.java",
-      "line": 33
+      "line": 45,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-mqtt-adapter",
@@ -552,7 +985,10 @@
       "http_method": "POST",
       "path": "/api/v1/mqtt/messages",
       "java_file": "aiot-mqtt-adapter/src/main/java/com/aiot/mqtt/controller/MqttIngressController.java",
-      "line": 31
+      "line": 30,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-rule-engine",
@@ -560,7 +996,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/ai/evals/{sceneType}/regression-gate",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 159
+      "line": 169,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -568,7 +1007,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/ai/persistence/business-live-flow",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 189
+      "line": 199,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -576,7 +1018,10 @@
       "http_method": "POST",
       "path": "/api/v1/admin/ai/persistence/control-plane/drain",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 197
+      "line": 208,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -584,7 +1029,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/ai/persistence/history/detail",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 180
+      "line": 190,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -592,7 +1040,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/ai/persistence/query",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 173
+      "line": 183,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -600,7 +1051,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/ai/persistence/status",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 166
+      "line": 176,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -608,7 +1062,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/alarms",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 74
+      "line": 81,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -616,7 +1073,10 @@
       "http_method": "POST",
       "path": "/api/v1/admin/alarms/{alarmId}/ack",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 84
+      "line": 92,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -624,7 +1084,10 @@
       "http_method": "POST",
       "path": "/api/v1/admin/alarms/{alarmId}/resolve",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 94
+      "line": 102,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -632,7 +1095,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/audits",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 152
+      "line": 162,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -640,7 +1106,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/dashboard/overview",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 145
+      "line": 155,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -648,7 +1117,10 @@
       "http_method": "GET",
       "path": "/api/v1/admin/work-orders",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 103
+      "line": 110,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -656,7 +1128,10 @@
       "http_method": "POST",
       "path": "/api/v1/admin/work-orders/sla/check",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 138
+      "line": 148,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -664,7 +1139,10 @@
       "http_method": "POST",
       "path": "/api/v1/admin/work-orders/{workOrderId}/claim",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 118
+      "line": 126,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -672,7 +1150,10 @@
       "http_method": "POST",
       "path": "/api/v1/admin/work-orders/{workOrderId}/resolve",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/OpsAdminController.java",
-      "line": 128
+      "line": 136,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -680,7 +1161,10 @@
       "http_method": "GET",
       "path": "/api/v1/ai/cases/search",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
-      "line": 66
+      "line": 69,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -688,7 +1172,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/diagnosis",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
-      "line": 43
+      "line": 46,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -696,7 +1183,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/diagnosis/report",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
-      "line": 51
+      "line": 54,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -704,7 +1194,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/feedback",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiDiagnosisController.java",
-      "line": 59
+      "line": 62,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -712,7 +1205,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/rule-drafts",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleDraftController.java",
-      "line": 29
+      "line": 32,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -720,7 +1216,10 @@
       "http_method": "GET",
       "path": "/api/v1/ai/rules",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
-      "line": 109
+      "line": 112,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -728,7 +1227,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/rules/draft",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
-      "line": 45
+      "line": 48,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -736,7 +1238,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/ai/rules/{ruleId}",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
-      "line": 97
+      "line": 100,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -744,7 +1249,10 @@
       "http_method": "PUT",
       "path": "/api/v1/ai/rules/{ruleId}",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
-      "line": 83
+      "line": 86,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -752,7 +1260,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/rules/{ruleId}/approve",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
-      "line": 54
+      "line": 57,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -760,7 +1271,10 @@
       "http_method": "POST",
       "path": "/api/v1/ai/rules/{ruleId}/reject",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/AiRuleController.java",
-      "line": 68
+      "line": 71,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -768,7 +1282,10 @@
       "http_method": "GET",
       "path": "/api/v1/internal/ops/devices/{deviceIdentity}/summary",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/InternalOpsController.java",
-      "line": 24
+      "line": 24,
+      "tag": false,
+      "hidden": true,
+      "security": false
     },
     {
       "service": "aiot-rule-engine",
@@ -776,7 +1293,10 @@
       "http_method": "DELETE",
       "path": "/api/v1/ops/dlq",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/DeadLetterController.java",
-      "line": 50
+      "line": 53,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -784,7 +1304,10 @@
       "http_method": "GET",
       "path": "/api/v1/ops/dlq",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/DeadLetterController.java",
-      "line": 30
+      "line": 33,
+      "tag": true,
+      "hidden": false,
+      "security": true
     },
     {
       "service": "aiot-rule-engine",
@@ -792,7 +1315,10 @@
       "http_method": "POST",
       "path": "/api/v1/ops/dlq/{recordId}/replay",
       "java_file": "aiot-rule-engine/src/main/java/com/aiot/rule/controller/DeadLetterController.java",
-      "line": 40
+      "line": 43,
+      "tag": true,
+      "hidden": false,
+      "security": true
     }
   ]
 }

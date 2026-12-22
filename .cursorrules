@@ -104,6 +104,7 @@
 ## 7. RDV 流程（需求验证驱动）
 - 新功能编码前，必须先确认 AC；若无 AC 文档，先基于模板创建 `docs/sprints/*` 验收单。
 - **产品能力前置**：改动任何产品能力相关代码前，先查 `.trae/governance/capability-register.json`（`capability.id` ↔ `docs/PROJECT_STATUS.md` 任务号）；完成能力任务后必须同步三处——注册表 `closed/partial`、`PROJECT_STATUS.md` 任务勾选、`docs/wiki/capability-matrix.md` 状态列（`current`）。声明与实际脱节即阻断。
+- **用户任务前置**：改动用户可完成动作前，先查 `.trae/governance/user-task-register.json`（`task.id` ↔ 前端入口/后端端点 ↔ evidence）。任务须有可达 `entry`（前端视图/路由或 `METHOD /path`）与自洽 `status`（`complete`⟹entry+evidence 可达；`open/missing`⟹须给 `gap`；`frozen`⟹须有 `frozen_ref`）；`must_have` 能力必须被 ≥1 任务锚定、非内部端点必须被覆盖。声明与实际脱节即阻断（`scripts/check_user_task_closure.sh`）。
 - 先测后码：先写 JUnit5 + Mockito 测试骨架，覆盖成功/失败/边界（含空值、越权、并发）。
 - 先运行测试并允许初始失败，再实现 Service/Controller 逻辑直至测试通过。
 - 测试命名族固定：单测 `*Test`、契约 `*ContractTest`、MVC 切片 `*WebMvcTest`、集成 `*IntegrationTest`、架构 `*ArchitectureTest`（ArchUnit，置于 `arch/` 子包）；单测优先切片/手动 mock（Mockito + `ReflectionTestUtils`），避免全量 `@SpringBootTest` 上下文。
@@ -111,7 +112,7 @@
 - Service 核心方法注释需标记：`// Implements [AC-ID]`。
 - DoD：单测全绿 + AC 清单勾选完成，方可视为完成。
 
-> **系统闭环**：验证器 = `scripts/check_spec_review_gate.sh`（边界类须有 AC 对齐报告）+ `scripts/check_capability_closure.sh`（产品能力声明↔证据一致）+ 单测全绿；失效判据 = 无 AC 先编码、测试缺失败/边界/越权用例、产品能力声明与 `PROJECT_STATUS`/能力矩阵脱节。
+> **系统闭环**：验证器 = `scripts/check_spec_review_gate.sh`（边界类须有 AC 对齐报告）+ `scripts/check_capability_closure.sh`（产品能力声明↔证据一致）+ `scripts/check_user_task_closure.sh`（用户任务入口↔证据一致）+ 单测全绿；失效判据 = 无 AC 先编码、测试缺失败/边界/越权用例、产品能力声明与 `PROJECT_STATUS`/能力矩阵脱节、用户任务声明与入口/证据脱节。
 
 ## 8. 代码风格与提交质量
 - 遵循《阿里巴巴 Java 开发手册》。

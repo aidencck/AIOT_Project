@@ -1,5 +1,6 @@
 package com.aiot.rule.repository;
 
+import com.aiot.common.tenant.TenantContext;
 import com.aiot.rule.model.AiCaseRecord;
 import com.aiot.rule.model.AiDiagnosisRecord;
 import com.aiot.rule.model.AiFeedbackRecord;
@@ -21,11 +22,13 @@ public class AiMysqlRecordWriter {
 
     private static final int MAX_RETRY_COUNT = 5;
 
+    // Implements [BO-4] 裸 JDBC 绕过 MyBatis-Plus 租户拦截器，显式写入 tenant_id，避免记录全部落到 'platform'
     private static final String UPSERT_DIAGNOSIS_SQL = """
             INSERT INTO ai_diagnosis_record
-            (diagnosis_id, trace_id, scene_type, device_id, home_id, event_id, context_snapshot, model_name, prompt_version, diagnosis_result, latency_ms, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (tenant_id, diagnosis_id, trace_id, scene_type, device_id, home_id, event_id, context_snapshot, model_name, prompt_version, diagnosis_result, latency_ms, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
+            tenant_id = VALUES(tenant_id),
             trace_id = VALUES(trace_id),
             scene_type = VALUES(scene_type),
             device_id = VALUES(device_id),
@@ -39,11 +42,13 @@ public class AiMysqlRecordWriter {
             created_at = VALUES(created_at)
             """;
 
+    // Implements [BO-4] 同上：反馈记录显式写入 tenant_id
     private static final String UPSERT_FEEDBACK_SQL = """
             INSERT INTO ai_feedback_record
-            (feedback_id, diagnosis_id, feedback_type, resolution_status, operator_id, resolution_note, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            (tenant_id, feedback_id, diagnosis_id, feedback_type, resolution_status, operator_id, resolution_note, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
+            tenant_id = VALUES(tenant_id),
             diagnosis_id = VALUES(diagnosis_id),
             feedback_type = VALUES(feedback_type),
             resolution_status = VALUES(resolution_status),
@@ -52,11 +57,13 @@ public class AiMysqlRecordWriter {
             created_at = VALUES(created_at)
             """;
 
+    // Implements [BO-4] 同上：案例记录显式写入 tenant_id
     private static final String UPSERT_CASE_SQL = """
             INSERT INTO ai_case_library
-            (case_id, scene_type, symptom, root_cause, resolution, effectiveness_score, source_feedback_id, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            (tenant_id, case_id, scene_type, symptom, root_cause, resolution, effectiveness_score, source_feedback_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
+            tenant_id = VALUES(tenant_id),
             scene_type = VALUES(scene_type),
             symptom = VALUES(symptom),
             root_cause = VALUES(root_cause),
@@ -81,13 +88,16 @@ public class AiMysqlRecordWriter {
         this.objectMapper = objectMapper;
     }
 
+    // Implements [BO-4] 写入时捕获一次租户上下文，显式注入 tenant_id（供 insert 与 outbox 复用）
     public boolean saveDiagnosis(AiDiagnosisRecord record) {
         if (jdbcTemplate == null || record == null) {
             aiPersistenceMetrics.recordMysqlWrite("diagnosis", "skipped", 0L);
             return false;
         }
+        String tenantId = TenantContext.getOrDefault();
         return execute("diagnosis", "diagnosisId=" + record.getDiagnosisId(), () -> jdbcTemplate.update(
                 UPSERT_DIAGNOSIS_SQL,
+                tenantId,
                 record.getDiagnosisId(),
                 record.getTraceId(),
                 record.getSceneType(),
@@ -103,13 +113,16 @@ public class AiMysqlRecordWriter {
         ), null, toOutboxTask("diagnosis", record.getDiagnosisId(), record));
     }
 
+    // Implements [BO-4] 写入时捕获一次租户上下文，显式注入 tenant_id
     public boolean saveFeedback(AiFeedbackRecord record) {
         if (jdbcTemplate == null || record == null) {
             aiPersistenceMetrics.recordMysqlWrite("feedback", "skipped", 0L);
             return false;
         }
+        String tenantId = TenantContext.getOrDefault();
         return execute("feedback", "feedbackId=" + record.getFeedbackId(), () -> jdbcTemplate.update(
                 UPSERT_FEEDBACK_SQL,
+                tenantId,
                 record.getFeedbackId(),
                 record.getDiagnosisId(),
                 record.getFeedbackType(),
@@ -120,13 +133,16 @@ public class AiMysqlRecordWriter {
         ), null, toOutboxTask("feedback", record.getFeedbackId(), record));
     }
 
+    // Implements [BO-4] 写入时捕获一次租户上下文，显式注入 tenant_id
     public boolean saveCase(AiCaseRecord record) {
         if (jdbcTemplate == null || record == null) {
             aiPersistenceMetrics.recordMysqlWrite("cases", "skipped", 0L);
             return false;
         }
+        String tenantId = TenantContext.getOrDefault();
         return execute("cases", "caseId=" + record.getCaseId(), () -> jdbcTemplate.update(
                 UPSERT_CASE_SQL,
+                tenantId,
                 record.getCaseId(),
                 record.getSceneType(),
                 record.getSymptom(),
@@ -153,11 +169,14 @@ public class AiMysqlRecordWriter {
         };
     }
 
+    // Implements [BO-4] 重放同样显式注入 tenant_id
     private boolean replayDiagnosis(AiMysqlWriteOutboxTask task) {
         try {
             AiDiagnosisRecord record = objectMapper.readValue(task.getPayloadJson(), AiDiagnosisRecord.class);
+            String tenantId = TenantContext.getOrDefault();
             return execute("diagnosis", "diagnosisId=" + task.getRecordKey(), () -> jdbcTemplate.update(
                     UPSERT_DIAGNOSIS_SQL,
+                    tenantId,
                     record.getDiagnosisId(),
                     record.getTraceId(),
                     record.getSceneType(),
@@ -177,11 +196,14 @@ public class AiMysqlRecordWriter {
         }
     }
 
+    // Implements [BO-4] 重放同样显式注入 tenant_id
     private boolean replayFeedback(AiMysqlWriteOutboxTask task) {
         try {
             AiFeedbackRecord record = objectMapper.readValue(task.getPayloadJson(), AiFeedbackRecord.class);
+            String tenantId = TenantContext.getOrDefault();
             return execute("feedback", "feedbackId=" + task.getRecordKey(), () -> jdbcTemplate.update(
                     UPSERT_FEEDBACK_SQL,
+                    tenantId,
                     record.getFeedbackId(),
                     record.getDiagnosisId(),
                     record.getFeedbackType(),
@@ -196,11 +218,14 @@ public class AiMysqlRecordWriter {
         }
     }
 
+    // Implements [BO-4] 重放同样显式注入 tenant_id
     private boolean replayCase(AiMysqlWriteOutboxTask task) {
         try {
             AiCaseRecord record = objectMapper.readValue(task.getPayloadJson(), AiCaseRecord.class);
+            String tenantId = TenantContext.getOrDefault();
             return execute("cases", "caseId=" + task.getRecordKey(), () -> jdbcTemplate.update(
                     UPSERT_CASE_SQL,
+                    tenantId,
                     record.getCaseId(),
                     record.getSceneType(),
                     record.getSymptom(),

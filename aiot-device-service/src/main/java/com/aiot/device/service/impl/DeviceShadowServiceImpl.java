@@ -154,9 +154,10 @@ public class DeviceShadowServiceImpl implements DeviceShadowService {
     }
 
     private Long applyShadowUpdateLua(String deviceId, String type, Map<String, Object> payload, Long expectedVersion) {
-        String shadowKey = redisUtils.buildKey("device", "shadow:" + type, deviceId);
-        String metaKey = redisUtils.buildKey("device", "shadow:meta", deviceId);
-        String versionKey = redisUtils.buildKey("device", "shadow:version", deviceId);
+        // Implements [R6] 影子 Key 全局唯一：不参与租户前缀，保证 HTTP 写 desired / Stream 消费写 reported 落到同一 Key
+        String shadowKey = redisUtils.buildGlobalKey("device", "shadow:" + type, deviceId);
+        String metaKey = redisUtils.buildGlobalKey("device", "shadow:meta", deviceId);
+        String versionKey = redisUtils.buildGlobalKey("device", "shadow:version", deviceId);
         List<String> keys = List.of(shadowKey, metaKey, versionKey);
         List<Object> args = new ArrayList<>();
         args.add(expectedVersion == null ? "" : String.valueOf(expectedVersion));
@@ -265,12 +266,12 @@ public class DeviceShadowServiceImpl implements DeviceShadowService {
     }
 
     private Map<Object, Object> loadRawEntries(String namespace, String canonicalDeviceId, String legacyDeviceId) {
-        String canonicalKey = redisUtils.buildKey("device", namespace, canonicalDeviceId);
+        String canonicalKey = redisUtils.buildGlobalKey("device", namespace, canonicalDeviceId);
         Map<Object, Object> entries = stringRedisTemplate.opsForHash().entries(canonicalKey);
         if (!entries.isEmpty() || !StringUtils.hasText(legacyDeviceId) || canonicalDeviceId.equals(legacyDeviceId)) {
             return entries;
         }
-        String legacyKey = redisUtils.buildKey("device", namespace, legacyDeviceId);
+        String legacyKey = redisUtils.buildGlobalKey("device", namespace, legacyDeviceId);
         return stringRedisTemplate.opsForHash().entries(legacyKey);
     }
 }

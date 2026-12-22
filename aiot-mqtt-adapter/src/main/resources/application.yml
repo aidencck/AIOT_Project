@@ -18,3 +18,19 @@ aiot:
   security:
     validate:
       entries: "aiot.internal.token:24"
+  # Implements [T1] 指令下行 MQTT 桥接：默认关闭，需显式开启并配置 broker。
+  # 凭据（username/password）只来自环境变量，禁止硬编码。
+  mqtt:
+    downlink:
+      enabled: ${AIOT_MQTT_DOWNLINK_ENABLED:false}
+    broker-url: ${AIOT_MQTT_BROKER_URL:tcp://127.0.0.1:1883}
+    client-id: ${AIOT_MQTT_CLIENT_ID:aiot-mqtt-adapter-downlink}
+    username: ${AIOT_MQTT_USERNAME:}
+    password: ${AIOT_MQTT_PASSWORD:}
+    keep-alive-seconds: ${AIOT_MQTT_KEEP_ALIVE_SECONDS:60}
+    clean-session: ${AIOT_MQTT_CLEAN_SESSION:true}
+    qos: ${AIOT_MQTT_QOS:1}
+  events:
+    command-dispatch-stream-group: ${AIOT_MQTT_COMMAND_DISPATCH_GROUP:aiot-mqtt-adapter-group}
+    command-dispatch-stream-consumer: ${AIOT_MQTT_COMMAND_DISPATCH_CONSUMER:aiot-mqtt-adapter}
+    command-dispatch-dlq-stream: ${AIOT_MQTT_COMMAND_DISPATCH_DLQ_STREAM:aiot:stream:device-event:dlq}

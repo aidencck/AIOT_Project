@@ -204,12 +204,17 @@ public class GlobalExceptionHandler {
         return switch (resultCode) {
             case SUCCESS -> HttpStatus.OK;
             case VALIDATE_FAILED, PARAM_MISSING, REQUEST_BODY_INVALID -> HttpStatus.BAD_REQUEST;
-            case SHADOW_VERSION_CONFLICT, IDEMPOTENT_REPLAY -> HttpStatus.CONFLICT;
+            case SHADOW_VERSION_CONFLICT, IDEMPOTENT_REPLAY,
+                 OTA_FIRMWARE_ALREADY_EXISTS, TENANT_MEMBER_EXISTS -> HttpStatus.CONFLICT;
             case DEVICE_OFFLINE -> HttpStatus.SERVICE_UNAVAILABLE;
-            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+            case UNAUTHORIZED, PROVISION_TOKEN_INVALID -> HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
-            case RESOURCE_NOT_FOUND, DEVICE_NOT_FOUND, PRODUCT_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case RESOURCE_NOT_FOUND, DEVICE_NOT_FOUND, PRODUCT_NOT_FOUND,
+                 ROOM_NOT_FOUND, TENANT_NOT_FOUND -> HttpStatus.NOT_FOUND;
             case METHOD_NOT_ALLOWED -> HttpStatus.METHOD_NOT_ALLOWED;
+            case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
+            case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case GATEWAY_TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
             case FAILED -> HttpStatus.INTERNAL_SERVER_ERROR;
         };
     }

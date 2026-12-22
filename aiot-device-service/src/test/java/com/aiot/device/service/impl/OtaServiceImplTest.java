@@ -16,14 +16,18 @@ import com.aiot.device.repository.FirmwarePackageRepository;
 import com.aiot.device.repository.OtaUpgradeRecordRepository;
 import com.aiot.device.repository.OtaUpgradeTaskRepository;
 import com.aiot.device.repository.ProductRepository;
+import com.baomidou.mybatisplus.annotation.Version;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -148,6 +152,55 @@ class OtaServiceImplTest {
         assertEquals(2, resp.getPageSize());
         assertEquals(1, resp.getRecords().size());
         assertEquals("task-1", resp.getRecords().get(0).getTaskId());
+    }
+
+    // Implements [BO-9] 乐观锁契约：实体必须声明 @Version 版本字段，供 OptimisticLockerInnerInterceptor 拦截并发更新
+    @Test
+    void otaUpgradeTask_shouldDeclareOptimisticLockVersion() throws NoSuchFieldException {
+        assertNotNull(OtaUpgradeTask.class.getDeclaredField("version").getAnnotation(Version.class));
+    }
+
+    // Implements [BO-9] 并发累加 success/failed 计数走 MP updateById（可被乐观锁拦截），而非裸 UPDATE
+    @Test
+    void reportUpgradeResult_shouldRefreshTaskStatisticsViaUpdateById() {
+        OtaUpgradeTask task = new OtaUpgradeTask();
+        task.setTaskId("task-1");
+        task.setHomeId("home-1");
+        task.setTargetVersion("2.0.0");
+        task.setTotalCount(1);
+        task.setStatus(1);
+        when(otaUpgradeTaskRepository.selectOne(any())).thenReturn(task);
+
+        OtaUpgradeRecord record = new OtaUpgradeRecord();
+        record.setTaskId("task-1");
+        record.setDeviceId("dev-1");
+        record.setFromVersion("1.0.0");
+        record.setToVersion("2.0.0");
+        record.setStatus(1);
+        record.setActiveFlag(1);
+        when(otaUpgradeRecordRepository.selectOne(any())).thenReturn(record);
+
+        when(deviceRepository.selectByIdentity("dev-sn-1"))
+                .thenReturn(device("dev-1", "home-1", "pk-1", "1.0.0"));
+
+        OtaUpgradeRecord done = new OtaUpgradeRecord();
+        done.setTaskId("task-1");
+        done.setDeviceId("dev-1");
+        done.setStatus(2);
+        when(otaUpgradeRecordRepository.selectList(any())).thenReturn(List.of(done));
+
+        OtaUpgradeReportReq req = new OtaUpgradeReportReq();
+        req.setStatus(2);
+        req.setFromVersion("1.0.0");
+        req.setToVersion("2.0.0");
+
+        otaService.reportUpgradeResult("task-1", "dev-sn-1", req);
+
+        ArgumentCaptor<OtaUpgradeTask> taskCaptor = ArgumentCaptor.forClass(OtaUpgradeTask.class);
+        verify(otaUpgradeTaskRepository).updateById(taskCaptor.capture());
+        assertEquals(1, taskCaptor.getValue().getSuccessCount());
+        assertEquals(0, taskCaptor.getValue().getFailedCount());
+        assertEquals(2, taskCaptor.getValue().getStatus());
     }
 
     private Product product(String productKey) {

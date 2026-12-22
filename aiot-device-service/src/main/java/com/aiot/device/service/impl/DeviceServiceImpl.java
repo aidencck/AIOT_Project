@@ -232,16 +232,21 @@ public class DeviceServiceImpl implements DeviceService {
             return;
         }
 
-        // If it's a gateway, we should probably unbind or delete sub-devices
-        LambdaQueryWrapper<Device> subGw = new LambdaQueryWrapper<>();
-        subGw.eq(Device::getGatewayId, device.getId());
-        List<Device> subDevices = deviceRepository.selectList(subGw);
-        if (!subDevices.isEmpty()) {
-            throw new BusinessException(ResultCode.FORBIDDEN, "网关下仍存在子设备，禁止删除");
+        // Implements [AC-2.3]：删除网关设备时，先将其名下所有子设备解绑（清空 gatewayId），随后删除网关自身。
+        // 采用「解绑」而非「级联删除」——最小破坏语义：子设备本体仍在场，其家庭/房间归属保持不变，仅解除与网关的拓扑绑定。
+        LambdaUpdateWrapper<Device> unbindSubDevices = new LambdaUpdateWrapper<>();
+        unbindSubDevices.eq(Device::getGatewayId, device.getId())
+                .set(Device::getGatewayId, null);
+        int unboundSubDevices = deviceRepository.update(null, unbindSubDevices);
+        if (unboundSubDevices > 0) {
+            log.info("Compensation audit: unbind sub-devices done, gatewayId={}, affectedDevices={}",
+                    device.getId(), unboundSubDevices);
         }
 
         deviceRepository.deleteById(device.getId());
 
+        // Implements [AC-2.3]：仅清理被删网关自身的 DeviceCredential。
+        // 被解绑的子设备仍在册（保留本体与归属），其凭证必须保留，否则子设备将失能、无法再认证——故不删除子设备凭证。
         LambdaQueryWrapper<DeviceCredential> cw = new LambdaQueryWrapper<>();
         cw.eq(DeviceCredential::getDeviceId, device.getId());
         credentialRepository.delete(cw);
@@ -273,7 +278,8 @@ public class DeviceServiceImpl implements DeviceService {
         }
         for (String namespace : SHADOW_KEY_NAMESPACES) {
             try {
-                redisUtils.delete(redisUtils.buildKey("device", namespace, shadowDeviceId));
+                // Implements [R6] 与 DeviceShadowServiceImpl 保持同一「全局 Key」口径，删除命中写入目标
+                redisUtils.delete(redisUtils.buildGlobalKey("device", namespace, shadowDeviceId));
             } catch (Exception ex) {
                 log.warn("清理设备影子键失败, namespace={}, shadowDeviceId={}", namespace, shadowDeviceId, ex);
             }

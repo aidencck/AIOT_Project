@@ -18,7 +18,7 @@
   "snapshot": {
     "file": ".trae/status_snapshot.json",
     "freshness_hours": 24,
-    "required_keys": ["generated_at", "branch", "roadmap_milestone", "p0_risks", "p1_risks", "uncommitted_files", "recent_commit"]
+    "required_keys": ["generated_at", "branch", "roadmap_milestone", "p0_risks", "p1_risks", "uncommitted_files", "recent_commit", "findings_triage_coverage"]
   },
   "fuzzy_lexicon": [
     "需.{0,6}标定",
@@ -86,14 +86,16 @@
         "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
       { "id": "capability_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_capability_closure.sh（能力注册表 closed ⟺ PROJECT_STATUS 任务全勾 ∧ evidence 可达 ∧ matrix 状态=current） + CI capability-closure-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh capability_closure", "expect_rc": 1, "runnable": true } },
-      { "id": "api_doc", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_api_manifest.py --check + check_api_doc_drift.sh(GHOST/COVERAGE/STALE/METHOD) + CI doc-code-drift-guard",
+      { "id": "api_doc", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_api_manifest.py --check + check_api_doc_drift.sh(STALE/GHOST/COVERAGE/METHOD/OPENAPI_DEF/INTERNAL_HIDDEN/SECURITY) + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_doc", "expect_rc": 1, "runnable": true } },
       { "id": "api_route", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_api_route_coverage.sh(UNROUTED/DEAD_ROUTE/INTERNAL_EXPOSED) + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_route", "expect_rc": 1, "runnable": true } },
       { "id": "api_error_code", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_error_codes.py --check + check_error_code_doc.sh + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_error_code", "expect_rc": 1, "runnable": true } },
       { "id": "user_task_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_user_task_closure.sh（用户任务注册表 entry 可达 ∧ evidence 可达 ∧ status 自洽 ∧ must_have 能力锚定 ∧ 非内部端点全覆盖） + CI user-task-closure-guard",
-        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh user_task_closure", "expect_rc": 1, "runnable": true } }
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh user_task_closure", "expect_rc": 1, "runnable": true } },
+      { "id": "findings_triage", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_findings_triage.sh（执行期发现台账 F0 SCHEMA / F1 DECISION / F2 EVIDENCE / F3 LEDGER） + CI trae-memory-baseline",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh findings_triage", "expect_rc": 1, "runnable": true } }
     ]
   },
   "drift": {
@@ -140,8 +142,14 @@
       "ghost_allowlist": [],
       "method_dim_enabled": true,
       "method_allowlist": [],
+      "openapi_def_dim_enabled": true,
+      "internal_path_prefixes": ["/api/v1/internal/", "/api/v1/mqtt"],
+      "internal_hidden_dim_enabled": true,
+      "security_dim_enabled": true,
+      "public_paths_source": "aiot-gateway/src/main/java/com/aiot/gateway/config/GatewaySecurityConfig.java",
       "metric_field": "api_doc_drift",
-      "_api_method_comment": "METHOD 维（api_doc 方法级升维）：check_api_doc_drift.sh 解析文档中形如 `| <METHOD> | \\`/path\\` |` 的表格行，对「文档声明的 (METHOD, path)」与 manifest 的 (http_method, path) 比对；同一 path 若文档 method 与 manifest 不一致 → 判 METHOD_MISMATCH → rc=1，除非命中 method_allowlist。仅对能在 manifest 按 path 精确匹配的行判定；含 `*` 的通配路径与未匹配 path 交由既有 GHOST 维处理，避免重复判定。method_dim_enabled=false 可整体关停该维。"
+      "_api_method_comment": "METHOD 维（api_doc 方法级升维）：check_api_doc_drift.sh 解析文档中形如 `| <METHOD> | \\`/path\\` |` 的表格行，对「文档声明的 (METHOD, path)」与 manifest 的 (http_method, path) 比对；同一 path 若文档 method 与 manifest 不一致 → 判 METHOD_MISMATCH → rc=1，除非命中 method_allowlist。仅对能在 manifest 按 path 精确匹配的行判定；含 `*` 的通配路径与未匹配 path 交由既有 GHOST 维处理，避免重复判定。method_dim_enabled=false 可整体关停该维。",
+      "_api_openapi_comment": "OpenAPI 文档契约三维（治「Controller 有端点但产出文档不可用」：缺服务级定义 / 内部端点泄漏入文档 / 受保护端点漏标鉴权）。配置键：①openapi_def_dim_enabled；②internal_path_prefixes（数组）；③internal_hidden_dim_enabled；④security_dim_enabled；⑤public_paths_source（公开路径 SSOT=网关 GatewaySecurityConfig.java 的 BASE_WHITELIST）。判据：OPENAPI_DEF=manifest.services 中每个 has_controllers=true 的服务其 openapi_definition 必须为 true（源自各服务 *Application.java 的类级 @OpenAPIDefinition）；INTERNAL_HIDDEN=path 以 internal_path_prefixes 任一前缀开头的 Controller 其类级 @Hidden 必须为 true；SECURITY=非 hidden 且 path 不匹配 public_paths_source 公开模式（`**` 通配按前缀、其余精确匹配）的端点所属 Controller 其类级 @SecurityRequirement 必须为 true。对应字段 tag/hidden/security 由 gen_api_manifest.py 从 Controller 类级注解派生（禁手改）。"
     },
     "api_route": {
       "gateway_config": "aiot-gateway/src/main/resources/application.yml",
@@ -204,6 +212,23 @@
     "metric_field": "user_task_completion_rate",
     "gate_script": "scripts/check_user_task_closure.sh",
     "ci_job": "user-task-closure-guard"
+  },
+  "findings_triage": {
+    "_comment": "执行期发现台账门禁口径 SSOT（治「执行过程中发现的问题没人梳理、不判是否要解决、不回写」的开环：子 Agent 无状态 → 中间发现无结构承载 → 只卡 Agent 定义形态不卡运行期产出）。scripts/check_findings_triage.sh 参照本段校验 .trae/knowledge/known-risks.md 中的 F 行台账，禁止在脚本内硬编码路径/词表/列名。判据：F0 SCHEMA（F 行单元格数 == columns 长度 ∧ 必备列非空 ∧ severity/decision/status 命中枚举）/ F1 DECISION（fix ⟹ status 命中 resolved_tokens；defer ⟹ rationale 非空且含到期日 YYYY-MM-DD；wontfix ⟹ rationale 非空）/ F2 EVIDENCE（证据非空 ∧ 含 ≥1 反引号机器锚点 ∧ 路径型 token 在仓库可达）/ F3 LEDGER（台账非空：存在 ≥1 条 F 行，或显式声明 no_finding_token）。status 受控词表复用 risk_register.status_lexicon / resolved_tokens（单源，防第二口径）。G 前缀观测行（历史）已升级为本表：G1→F1 / G2→F2 / G3→F3，映射留痕于 known-risks.md 表头。",
+    "ledger_file": ".trae/knowledge/known-risks.md",
+    "id_pattern": "^F\\d+$",
+    "columns": ["id", "finding", "source", "severity", "evidence", "decision", "rationale", "status"],
+    "sources": ["human", "general_purpose_task", "backend-architect", "frontend-architect", "performance-expert", "security-auditor", "consistency-analyzer", "test-coverage-analyzer", "system-boundary-analyzer", "schema-validator", "spec-reviewer", "prototype-designer", "vibe-ops-master", "ci"],
+    "severities": ["P0", "P1", "P2"],
+    "decisions": ["fix", "defer", "wontfix"],
+    "no_finding_token": "本轮无发现",
+    "path_token_regex": "^[\\w./*-]+\\.(sh|py|java|md|json|ya?ml|xml|sql|ts|vue|js)$",
+    "unicode_anchor_key": "执行期发现台账",
+    "status_lexicon_ref": "risk_register.status_lexicon",
+    "resolved_tokens_ref": "risk_register.resolved_tokens",
+    "metric_field": "findings_triage_coverage",
+    "gate_script": "scripts/check_findings_triage.sh",
+    "ci_job": "trae-memory-baseline"
   },
   "gate_first": {
     "_comment": "W0.6 门禁先行规则口径 SSOT：scripts/check_gate_first.sh 参照本段识别治理类变更并校验「谓词+门禁脚本+度量字段」三件套声明块。纪律正文见 .trae/checklists/GATE_FIRST.md。",
@@ -288,5 +313,16 @@
     "gate_script": "scripts/check_host_harness.sh",
     "ci_job": "trae-memory-baseline",
     "negative_test": { "cmd": "bash scripts/check_host_harness.sh", "expect_rc": 1, "runnable": false, "reason": "把 /Users/aiden/.ssh 加回 global.json 的 resourceAuthorization.filesystem.readWrite → check_host_harness.sh 应 rc=1（手动可复现）" }
+  },
+  "key_semantics": {
+    "_comment": "Redis 键语义门禁口径 SSOT（治失效模式 F1/F9，风险 R6/R7）：scripts/check_key_semantics.sh 参照本段扫描源码，检测「全局唯一设备身份/影子实体」的 Redis 状态键是否被误用租户感知 buildKey——键随租户上下文加前缀会使同一实体在「有/无租户上下文」两条路径落到不同 Key，读写永不收敛。禁止在脚本内重复硬编码扫描目录/实体标识模式。判据：.buildKey( 调用实参命中 entity_patterns 任一，或同时命中 entity_combos 任一组 → 违规 rc=1；合法应为 buildGlobalKey。",
+    "gate_script": "scripts/check_key_semantics.sh",
+    "scan_dirs": ["aiot-auth-service/src/main/java", "aiot-device-service/src/main/java"],
+    "illegal_call_token": ".buildKey(",
+    "legal_call_token": ".buildGlobalKey(",
+    "entity_patterns": ["shadow", "revoked", "credential-index"],
+    "entity_combos": [["auth", "credential"], ["device", "status"]],
+    "metric_field": "key_semantics_violations",
+    "negative_test": { "cmd": "bash scripts/check_key_semantics.sh --selftest", "expect_rc": 1, "runnable": false, "reason": "--selftest 构造样例 .buildKey(\"device\",\"shadow:reported\",...) 应 rc=1，对照 .buildGlobalKey(...) 应 rc=0（自证否证能力且不误伤 buildGlobalKey）" }
   }
 }

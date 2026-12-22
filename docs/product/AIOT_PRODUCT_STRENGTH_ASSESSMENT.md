@@ -41,7 +41,7 @@ updated_at: 2026-12-22
 | 交付形态 | 适配 | 卡点 |
 |---|---|---|
 | 演示 / PoC | ✅ 达标 | 无 |
-| 单客户私有化 | ⚠️ 有条件 | 硬件足迹 + 无 HA + 指令闭环缺失（D1） |
+| 单客户私有化 | ⚠️ 有条件 | 硬件足迹 + 无 HA |
 | 多客户 SaaS 复制 | ❌ 不达标 | 无多租户（D4）+ 无计量计费 |
 | 边缘一体机 | ⚠️ 有条件 | 内存足迹 + Ollama CPU 算力/OOM（R4） |
 
@@ -98,10 +98,10 @@ updated_at: 2026-12-22
 
 | # | 缺口 | 阻断的交付场景 | 证据 |
 |---|---|---|---|
-| D4 | 多租户缺失（无 tenant 表/tenant_id/JWT claim） | **一套系统服务多客户** → 商业复制 | [known-risks](https://github.com/aidencck/AIOT_Project/blob/main/.trae/knowledge/known-risks.md) D4 |
-| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛） | **远程控制**（IoT 核心卖点） | known-risks D1（与 `PROJECT_STATUS` 任务 4.1 勾选冲突 → D7 漂移） |
+| D4 | 多租户缺失（无 tenant 表/tenant_id/JWT claim）（已落地 2026-12-22） | **一套系统服务多客户** → 商业复制 | [known-risks](https://github.com/aidencck/AIOT_Project/blob/main/.trae/knowledge/known-risks.md) D4 |
+| D1 | 指令下发闭环缺失（无 desired→downlink→ack→影子收敛）（已落地 2026-12-22） | **远程控制**（IoT 核心卖点） | known-risks D1（与 `PROJECT_STATUS` 任务 4.1 勾选冲突 → D7 漂移） |
 | D8 | 告警通知服务缺失（仅到 Alertmanager，无到人） | **客户运营闭环**（短信/App 推送） | known-risks D8 |
-| D5 | 遥测持久化/事件分流缺失 | **数据报表/时序分析** | known-risks D5 |
+| D5 | 遥测持久化/事件分流缺失（已落地 2026-12-22） | **数据报表/时序分析** | known-risks D5 |
 | — | 单节点 Compose 单点（无 K8s/HPA/多副本） | **客户生产级 SLA/容灾** | [云原生成熟度判断](https://github.com/aidencck/AIOT_Project/blob/main/docs/wiki/cloud-native-maturity-and-tenant-region-analysis.md) |
 | — | 硬件足迹大（业务内存上限合计 ≈9.75 GB） | **on-prem / 边缘一体机交付门槛** | [compose.base.yml](https://github.com/aidencck/AIOT_Project/blob/main/compose/compose.base.yml) `deploy.limits` |
 | D6 | 前端 12 视图无组件测试 | **交付验收可信度** | known-risks D6 |
@@ -131,7 +131,7 @@ updated_at: 2026-12-22
 
 **核心不变式**：`closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ capability-matrix 状态=current`。
 **度量**：`capability_closure_rate = closed 且 must_have 能力数 / must_have 总数`（**实测值唯一来源 = `.trae/status_snapshot.json`**，禁手写复述）。
-**唯一缺口**：`command-control-loop`（指令下发闭环）——任务 4.1 勾选但 4.2/4.3 未完成 → 已如实登记为 `partial`，**禁止按「已交付」计**（与 §3.1 缺口 D1、§4.1 P0 项一致）。
+全部 must_have 能力已闭环（4/4；capability_closure_rate 实测值唯一来源 = .trae/status_snapshot.json，禁止手写复述）。数据域 4 项（遥测持久化/独立影子/MQTT 适配/Payload 解析）已于 2026-12-22 冻结为 planned（见 docs/adr/0007-data-plane-freeze.md），退出交付门禁。新增已落地能力告警通知到人、多租户隔离（non-must_have 观察项）。
 **否证有效性**：注入「取消勾选任务 1.1」→ 门禁 RC=1（元门禁实跑验证，非纸面）。
 **治理落地度**：本轮新增维度 `capability_closure`（已机械化且有否证动作）→ `governance_landing_ratio` 相应上升；**实测值唯一来源 = `.trae/status_snapshot.json`，禁手写复述**。
 
@@ -147,7 +147,7 @@ updated_at: 2026-12-22
 | 优先级 | 事项 | R | C | K | O | 总分 | 解锁的交付形态 |
 |---|---|---|---|---|---|---|---|
 | **P0** | 修复主分支 CI 红灯 | 4 | 1 | 1 | 4 | **4.5** | 交付信誉基线 |
-| **P0** | 指令下发闭环 D1 | 5 | 3 | 2 | 4 | **4.1** | 单客户私有化（远程控制） |
+| **P0** | 指令下发闭环 D1（已落地） | 5 | 3 | 2 | 4 | **4.1** | 单客户私有化（远程控制） |
 | **P0** | 告警通知到人 D8 | 4 | 2 | 2 | 4 | **4.0** | 单客户私有化（运营闭环） |
 | **P1** | 交付打包瘦身（场景裁剪 + 内存预算） | 4 | 3 | 2 | 4 | **3.7** | 边缘一体机 / on-prem |
 | **P1** | 前端组件测试 D6（12 视图 ≥60% 纳入 CI） | 3 | 2 | 1 | 3 | **3.7** | 验收可信度 |
@@ -170,11 +170,12 @@ updated_at: 2026-12-22
 ### 4.3 verdict
 
 ```
-产品力综合评分: 2.40 / 5.0
+产品力综合评分: 2.40 / 5.0（评分卡 §0.1）
 产品力定位: 事务域可交付 / 智能域可演示 / 数据域未交付
-交付就绪: 8 稳定或可用 / 10
-P0 交付缺口: 3（CI 红灯 / D1 指令闭环 / D8 告警到人）
-四环闭环: 闭环 1 / 半闭环 2 / 开环 1
+交付就绪: 8 稳定或可用 / 10（口径 = scripts/lib/services.json maturity）
+P0 交付缺口: 2（CI 红灯 / D8 告警到人）
+四环闭环: 闭环 1 / 半闭环 2 / 开环 1（§3.2）
+capability_closure_rate / struct_debt: 实测值唯一来源 = .trae/status_snapshot.json（禁手写复述）
 verdict: 有条件通过 —— 仅限单客户私有化 / PoC 交付；多客户 SaaS 复制不通过
 ```
 

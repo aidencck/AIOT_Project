@@ -5,6 +5,7 @@ import com.aiot.common.dto.home.HomeRoomRelationCheckResp;
 import com.aiot.common.exception.BusinessException;
 import com.aiot.common.http.CrossServiceHttpExecutor;
 import com.aiot.common.http.CrossServiceHttpProperties;
+import com.aiot.common.tenant.TenantContext;
 import com.aiot.device.utils.UserContext;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -29,6 +30,7 @@ class HomePermissionServiceTest {
     private final AtomicReference<String> capturedToken = new AtomicReference<>();
     private final AtomicReference<String> capturedUserId = new AtomicReference<>();
     private final AtomicReference<String> capturedGlobalUserId = new AtomicReference<>();
+    private final AtomicReference<String> capturedTenantId = new AtomicReference<>();
     private HomePermissionService homePermissionService;
 
     @BeforeEach
@@ -39,6 +41,7 @@ class HomePermissionServiceTest {
             capturedToken.set(exchange.getRequestHeaders().getFirst("X-Internal-Token"));
             capturedUserId.set(exchange.getRequestHeaders().getFirst("X-User-Id"));
             capturedGlobalUserId.set(exchange.getRequestHeaders().getFirst("X-Global-User-Id"));
+            capturedTenantId.set(exchange.getRequestHeaders().getFirst("X-Tenant-Id"));
             byte[] body = "{\"code\":200,\"message\":\"操作成功\",\"data\":true}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
@@ -49,6 +52,7 @@ class HomePermissionServiceTest {
         server.createContext("/api/v1/internal/homes/home-1/relation/check", exchange -> {
             capturedPath.set(exchange.getRequestURI().toString());
             capturedToken.set(exchange.getRequestHeaders().getFirst("X-Internal-Token"));
+            capturedTenantId.set(exchange.getRequestHeaders().getFirst("X-Tenant-Id"));
             byte[] body = "{\"code\":200,\"message\":\"操作成功\",\"data\":{\"homeExists\":true,\"roomExists\":true,\"roomBelongsToHome\":true}}"
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -73,6 +77,7 @@ class HomePermissionServiceTest {
         ReflectionTestUtils.setField(homePermissionService, "internalToken", "inner-token-2026");
 
         UserContext.set(new UserContext.UserInfo("u-1", "gu-1", "13800000000"));
+        TenantContext.set("home-001");
     }
 
     @AfterEach
@@ -81,6 +86,7 @@ class HomePermissionServiceTest {
             server.stop(0);
         }
         UserContext.remove();
+        TenantContext.clear();
     }
 
     @Test
@@ -91,6 +97,7 @@ class HomePermissionServiceTest {
         assertEquals("inner-token-2026", capturedToken.get());
         assertEquals("u-1", capturedUserId.get());
         assertEquals("gu-1", capturedGlobalUserId.get());
+        assertEquals("home-001", capturedTenantId.get());
     }
 
     @Test
@@ -108,6 +115,7 @@ class HomePermissionServiceTest {
 
         assertEquals("/api/v1/internal/homes/home-1/relation/check?roomId=room-1", capturedPath.get());
         assertEquals("inner-token-2026", capturedToken.get());
+        assertEquals("home-001", capturedTenantId.get());
         assertEquals(Boolean.TRUE, resp.getHomeExists());
         assertEquals(Boolean.TRUE, resp.getRoomExists());
         assertEquals(Boolean.TRUE, resp.getRoomBelongsToHome());

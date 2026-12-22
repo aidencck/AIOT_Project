@@ -70,7 +70,7 @@ public class OtaServiceImpl implements OtaService {
         existsWrapper.eq(FirmwarePackage::getProductKey, req.getProductKey())
                 .eq(FirmwarePackage::getVersion, normalizeVersion(req.getVersion()));
         if (firmwarePackageRepository.selectOne(existsWrapper) != null) {
-            throw new BusinessException(ResultCode.VALIDATE_FAILED, "同产品版本固件包已存在");
+            throw new BusinessException(ResultCode.OTA_FIRMWARE_ALREADY_EXISTS, "同产品版本固件包已存在");
         }
 
         FirmwarePackage firmwarePackage = new FirmwarePackage();

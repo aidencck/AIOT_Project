@@ -20,4 +20,6 @@ public class RegisterReq {
     @NotBlank(message = "nickname 不能为空")
     @Size(max = 32, message = "nickname 长度不能超过32")
     private String nickname;
+    @Schema(description = "目标租户ID（可选；为空则注册即创建个人租户，Implements [T3/P2]）", example = "t_100001")
+    private String tenantId;
 }

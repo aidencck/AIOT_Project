@@ -1,13 +1,15 @@
 package com.aiot.device.controller;
 
-import com.aiot.device.annotation.RequirePlatformRole;
+import com.aiot.common.security.RequirePlatformRole;
 import com.aiot.device.dto.ProductReq;
 import com.aiot.device.dto.ProductResp;
 import com.aiot.device.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +34,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/products")
 @Validated
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class ProductController {
 
     @Autowired

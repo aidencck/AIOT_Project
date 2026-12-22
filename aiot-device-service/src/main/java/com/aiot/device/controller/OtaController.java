@@ -1,5 +1,6 @@
 package com.aiot.device.controller;
 
+import com.aiot.common.security.RequirePlatformRole;
 import com.aiot.device.annotation.RequireHomePermission;
 import com.aiot.device.annotation.ResourceType;
 import com.aiot.device.dto.FirmwarePackageCreateReq;
@@ -10,7 +11,9 @@ import com.aiot.device.service.OtaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.validation.annotation.Validated;
@@ -29,6 +32,7 @@ import java.util.List;
 @RestController
 @Validated
 @RequestMapping("/api/v1/ota")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class OtaController {
 
     private final OtaService otaService;
@@ -40,6 +44,7 @@ public class OtaController {
     @Operation(summary = "创建固件包", description = "创建 OTA 固件包")
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole(denyMessage = "无权限创建固件包")
     @PostMapping("/firmware-packages")
     public String createFirmwarePackage(@Valid @RequestBody FirmwarePackageCreateReq req) {
         return otaService.createFirmwarePackage(req);
@@ -55,6 +60,7 @@ public class OtaController {
     @Operation(summary = "删除固件包", description = "根据固件包 ID 删除固件包")
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "404", description = "固件包不存在")
+    @RequirePlatformRole(denyMessage = "无权限删除固件包")
     @DeleteMapping("/firmware-packages/{packageId}")
     public Void deleteFirmwarePackage(@Parameter(description = "固件包 ID") @PathVariable @NotBlank(message = "packageId 不能为空") String packageId) {
         otaService.deleteFirmwarePackage(packageId);

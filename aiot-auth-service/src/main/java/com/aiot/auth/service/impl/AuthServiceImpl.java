@@ -321,7 +321,8 @@ public class AuthServiceImpl implements AuthService {
             return;
         }
         String deviceId = resolveGlobalDeviceId(credential);
-        String redisKey = redisUtils.buildKey("device", "status", deviceId);
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        String redisKey = redisUtils.buildGlobalKey("device", "status", deviceId);
         
         if ("client.connected".equals(req.getAction())) {
             log.debug("Webhook: Device [{}] is ONLINE", deviceId);
@@ -439,7 +440,8 @@ public class AuthServiceImpl implements AuthService {
             log.warn("Refresh device auth cache failed, device not found: {}", deviceId);
             return false;
         }
-        String authCacheKey = redisUtils.buildKey("auth", "credential", resolveGlobalDeviceId(credential));
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        String authCacheKey = redisUtils.buildGlobalKey("auth", "credential", resolveGlobalDeviceId(credential));
         redisUtils.delete(authCacheKey);
         log.info("Refreshed device auth cache, deviceId={}, authCacheKey={}", deviceId, authCacheKey);
         return true;
@@ -463,8 +465,9 @@ public class AuthServiceImpl implements AuthService {
             return false;
         }
         String deviceId = resolveGlobalDeviceId(credential);
-        String statusKey = redisUtils.buildKey("device", "status", deviceId);
-        String revokedKey = redisUtils.buildKey("auth", "revoked", deviceId);
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        String statusKey = redisUtils.buildGlobalKey("device", "status", deviceId);
+        String revokedKey = redisUtils.buildGlobalKey("auth", "revoked", deviceId);
         redisUtils.delete(statusKey);
         redisUtils.set(revokedKey, StringUtils.hasText(reason) ? reason : "revoked");
         log.info("Revoked device access, clientId={}, deviceId={}, reason={}", clientId, deviceId, reason);
@@ -482,7 +485,8 @@ public class AuthServiceImpl implements AuthService {
         if (!StringUtils.hasText(identity)) {
             return null;
         }
-        String indexKey = redisUtils.buildKey("auth", CREDENTIAL_INDEX_ENTITY, identity);
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        String indexKey = redisUtils.buildGlobalKey("auth", CREDENTIAL_INDEX_ENTITY, identity);
         Object indexed = redisUtils.get(indexKey);
         if (indexed instanceof String indexedGlobalDeviceId) {
             if (!StringUtils.hasText(indexedGlobalDeviceId)) {
@@ -513,7 +517,8 @@ public class AuthServiceImpl implements AuthService {
         if (!StringUtils.hasText(globalDeviceId)) {
             return null;
         }
-        Object cached = redisUtils.get(redisUtils.buildKey("auth", CREDENTIAL_CACHE_ENTITY, globalDeviceId));
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        Object cached = redisUtils.get(redisUtils.buildGlobalKey("auth", CREDENTIAL_CACHE_ENTITY, globalDeviceId));
         return cached instanceof DeviceCredential credential ? credential : null;
     }
 
@@ -524,7 +529,8 @@ public class AuthServiceImpl implements AuthService {
         if (!StringUtils.hasText(globalDeviceId) || credential == null) {
             return;
         }
-        redisUtils.set(redisUtils.buildKey("auth", CREDENTIAL_CACHE_ENTITY, globalDeviceId),
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        redisUtils.set(redisUtils.buildGlobalKey("auth", CREDENTIAL_CACHE_ENTITY, globalDeviceId),
                 credential, CREDENTIAL_CACHE_TTL_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -547,6 +553,7 @@ public class AuthServiceImpl implements AuthService {
         if (!StringUtils.hasText(globalDeviceId)) {
             return false;
         }
-        return redisUtils.get(redisUtils.buildKey("auth", "revoked", globalDeviceId)) != null;
+        // Implements [R6/R7] 全局唯一设备身份键：恒定全局格式，禁止租户前缀
+        return redisUtils.get(redisUtils.buildGlobalKey("auth", "revoked", globalDeviceId)) != null;
     }
 }

@@ -132,7 +132,7 @@
 | 资产 | 定位 | 守护门禁 | 度量字段 |
 |---|---|---|---|
 | `mcp_Memory` · `mcp_Sequential_Thinking` · `mcp_GitHub` | 记忆 / 顺序思考 / 仓库协作 | `check_trae_baseline.sh` L3：场景目录 + `SERVER_METADATA.json` + `tools/*.json` | 四子系统 63/63 |
-| `scripts/check_*.sh`（14 门禁/巡检） | 机械锚点本体（比较器 / 执行器） | `check_gate_selftest.sh`（否证实跑）+ `check_gate_first.sh` | 否证 6/6 |
+| `scripts/check_*.sh`（21 门禁/巡检） | 机械锚点本体（比较器 / 执行器） | `check_gate_selftest.sh`（否证实跑）+ `check_gate_first.sh` | 否证 11/11 |
 | `scripts/gen_*.sh` · `gen_topology.py` | SSOT 生成器（派生端拓扑 / 快照） | `gen_topology.py --check` + 快照可重生成断言 | — |
 | `check_vibe_l5.sh` · `vibe_metrics.sh` | 顶层裁决（L5 判据 / 防劣化） | 自跑常绿 + CI 接线（`check_vibe_l5.sh` P9） | `governance_landing_ratio` |
 | `edge/contracts/*.schema.json` | 事件/DTO 契约（边界类） | `schema-validator` + `check_spec_review_gate.sh`（边界 glob） | `SPEC_REVIEW_COVER` |
@@ -177,6 +177,7 @@
 | 事件/DTO | `edge/contracts/*.schema.json` + 全部消费者 + 契约套件 |
 | 端口 | `scripts/lib/services.json`（AIOT-GEN 生成，禁手改） |
 | 产品能力/任务勾选 | `.trae/governance/capability-register.json` + `docs/PROJECT_STATUS.md` + `docs/wiki/capability-matrix.md`（`check_capability_closure.sh` 判漂移） |
+| 用户任务 | `.trae/governance/user-task-register.json`（`check_user_task_closure.sh` 判漂移：entry 可达 ∧ evidence 可达 ∧ must_have 能力锚定 ∧ 非内部端点全覆盖） |
 
 ## 9. 治理门禁自检
 
@@ -188,7 +189,7 @@ bash scripts/check_spec_review_gate.sh            # 边界类变更必须有 AC 
 bash scripts/check_gate_first.sh                   # 治理类变更必须带「谓词+门禁脚本+度量字段」三件套
 bash scripts/check_adr_gate.sh                     # 边界类变更必须留 ADR（docs/adr/）
 bash scripts/check_code_doc_drift.sh               # 代码↔文档漂移=0（端口/服务表/成熟度/服务职责）
-bash scripts/check_risk_register.sh               # 风险库状态列受控词表 + struct_debt 与快照一致
+bash scripts/check_risk_register.sh && bash scripts/check_findings_triage.sh   # 风险库状态列 / 执行期发现 F 行台账（发现→裁决→回写）
 bash scripts/check_gate_selftest.sh               # 元门禁：runnable 维度否证实跑（防空壳门禁刷分）
 bash scripts/check_agent_spec.sh                  # Agent 定义规格（frontmatter/tools/注册表）合规率=100%
 ```

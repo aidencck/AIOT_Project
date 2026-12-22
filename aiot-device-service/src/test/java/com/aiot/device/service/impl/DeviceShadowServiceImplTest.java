@@ -5,6 +5,7 @@ import com.aiot.common.config.RedisUtils;
 import com.aiot.common.event.DeviceEvent;
 import com.aiot.common.event.DeviceEventType;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.tenant.TenantContext;
 import com.aiot.device.entity.Device;
 import com.aiot.device.support.DeviceIdentityResolver;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -63,6 +64,25 @@ class DeviceShadowServiceImplTest {
         when(redisUtils.buildKey(anyString(), anyString(), anyString()))
                 .thenAnswer(invocation -> String.format("aiot:%s:%s:%s",
                         invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
+        when(redisUtils.buildGlobalKey(anyString(), anyString(), anyString()))
+                .thenAnswer(invocation -> String.format("aiot:%s:%s:%s",
+                        invocation.getArgument(0), invocation.getArgument(1), invocation.getArgument(2)));
+    }
+
+    @Test
+    void updateReportedShadow_shouldUseGlobalKeyNotTenantScopedKey() {
+        stubDevice();
+        stubLuaResult("1|1");
+        TenantContext.set("home-001");
+        try {
+            shadowService.updateReportedShadow("dev-1", Map.of("power", "1"), null);
+
+            // 影子 Key 必须走全局 Key（无租户前缀），否则 HTTP 写 desired / Stream 写 reported 分裂致永不收敛
+            verify(redisUtils).buildGlobalKey(eq("device"), eq("shadow:reported"), eq("gdev-1"));
+            verify(redisUtils, org.mockito.Mockito.never()).buildKey(anyString(), anyString(), anyString());
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     @Test

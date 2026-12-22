@@ -55,3 +55,7 @@
 - 关闭方式：移除 `ProductController` 写端点上的 `@RequirePlatformRole` 注解，或以切面 `@Order` 摘除；二者任一即可恢复「仅认证」行为。
 - 安全默认：将 `AIOT_PLATFORM_ADMIN_PHONES` 置空即 **fail-closed**（拒绝所有产品写操作），不会因漏配而误放；prod 采用 `${AIOT_PLATFORM_ADMIN_PHONES:?...}` 缺失即 fail-fast，杜绝静默降级。
 - 保留取代链：阶段二（DB 角色列 + JWT role claim）落地时以新 ADR 取代本文，不改写历史。
+
+## 修订记录
+
+- **2026-12-22（批次B · BO-5）**：权威实现已自 `aiot-device-service` **下沉至 `aiot-common`**（包 `com.aiot.common.security`：`RequirePlatformRole` / `RequirePlatformRoleAspect` / `PlatformRoleService`），身份源改用 `RequestUserContext`，使 `aiot-device-service`（产品写端点）与 `aiot-rule-engine`（运维写端点）可复用同一鉴权机制。本文「§决策」「§影响面 · 边界隔离声明」中『仅限 `aiot-device-service`』的表述随之修订为「实现下沉 `aiot-common`，但仍**不触碰网关 / auth 契约**」（网关仍只判认证，角色由服务侧白名单判定）。原 `aiot-device-service` 内副本删除，无重复定义。基线 HEAD `aa19818`。

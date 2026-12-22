@@ -238,6 +238,9 @@ jobs:
       - name: Verify Trae memory health snapshot (CI mode)
         run: bash scripts/check_memory_health.sh --ci
 
+      - name: Verify findings triage ledger (decision ↔ status ↔ evidence)
+        run: bash scripts/check_findings_triage.sh
+
   vibe-l5-loop:
     name: AI Vibe L5 Self-Loop Gate
     runs-on: ubuntu-latest

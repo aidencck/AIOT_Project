@@ -35,4 +35,11 @@ public class Home {
 
     @TableField(fill = FieldFill.INSERT)
     private Integer isDeleted;
+
+    // Implements [BO-P0-2] 操作人审计
+    @TableField(value = "create_by", fill = FieldFill.INSERT)
+    private String createBy;
+
+    @TableField(value = "update_by", fill = FieldFill.INSERT_UPDATE)
+    private String updateBy;
 }

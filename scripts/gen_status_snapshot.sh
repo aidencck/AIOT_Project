@@ -184,6 +184,26 @@ try:
 except Exception as e:
     print(f"[WARN] 产品能力闭环率采集失败：{e}", file=sys.stderr)
 
+# ---------- 4.8 执行期发现裁决率（F 行台账，过程/工作机制维度）----------
+# 采集口径 SSOT = check_findings_triage.sh --json（已裁决 F 行数 / F 行总数）；
+# 治「执行过程中发现的问题没人梳理、不判是否要解决、不回写」的开环。
+# 仅报告不阻断（门禁本体由 CI trae-memory-baseline 之 check_findings_triage.sh 阻断）。
+findings_triage = {"available": False}
+try:
+    _r = subprocess.run(["bash", "scripts/check_findings_triage.sh", "--json"],
+                        cwd=str(root), capture_output=True, text=True, timeout=30)
+    if _r.stdout.strip():
+        _f = json.loads(_r.stdout)
+        findings_triage = {
+            "available": True,
+            "coverage": _f.get("findings_triage_coverage"),
+            "total": _f.get("total_findings"),
+            "triaged": _f.get("triaged_findings"),
+            "status": _f.get("status"),
+        }
+except Exception as e:
+    print(f"[WARN] 执行期发现裁决率采集失败：{e}", file=sys.stderr)
+
 # ---------- 输出 ----------
 snapshot = {
     "generated_at": now.isoformat(),
@@ -200,6 +220,8 @@ snapshot = {
     "adr_count": adr_count,
     "capability_closure_rate": cap_closure.get("rate"),
     "capability_closure": cap_closure,
+    "findings_triage_coverage": findings_triage.get("coverage"),
+    "findings_triage": findings_triage,
     "uncommitted_files": uncommitted_files,
     "unmerged_commits": unmerged_commits,
     "recent_commit": recent_commit,
@@ -216,5 +238,6 @@ print(f"  结构债 struct_debt: {struct_debt} 条（未消除结构缺口）")
 print(f"  治理落地度 governance_landing_ratio: {gov['landing_ratio']}（有效机械化 {gov['valid_mechanized']}/{gov['declared']} 维；mechanized {gov['mechanized']}）")
 print(f"  锚点深度 governance_depth_ratio: {gov['depth_ratio']} | ADR 数: {adr_count}")
 print(f"  产品能力闭环率 capability_closure_rate: {cap_closure.get('rate')}（must_have {cap_closure.get('must_have_closed')}/{cap_closure.get('must_have_total')}）")
+print(f"  执行期发现裁决率 findings_triage_coverage: {findings_triage.get('coverage')}（已裁决 {findings_triage.get('triaged')}/{findings_triage.get('total')} 条）")
 print(f"  未提交文件: {uncommitted_files} | 未合并提交: {unmerged_commits} | CI: {'可用' if ci_state['available'] else '不可用'}")
 PY

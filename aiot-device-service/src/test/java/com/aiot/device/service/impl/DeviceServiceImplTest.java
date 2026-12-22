@@ -18,8 +18,13 @@ import com.aiot.device.repository.DeviceRepository;
 import com.aiot.device.repository.ProductRepository;
 import com.aiot.device.security.HomePermissionService;
 import com.aiot.device.support.DeviceIdentityResolver;
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -50,12 +56,20 @@ class DeviceServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        // 纯 mock 单测无 Spring/MyBatis 上下文，需手动初始化 MyBatis-Plus 表元数据与 lambda 缓存，
+        // 否则 LambdaUpdateWrapper.set(...) 立即解析列名时会抛 "can not find lambda cache for this entity"。
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
+        TableInfoHelper.initTableInfo(assistant, Device.class);
+        TableInfoHelper.initTableInfo(assistant, DeviceCredential.class);
+
         deviceRepository = mock(DeviceRepository.class);
         productRepository = mock(ProductRepository.class);
         credentialRepository = mock(DeviceCredentialRepository.class);
         homePermissionService = mock(HomePermissionService.class);
         redisUtils = mock(RedisUtils.class);
         when(redisUtils.buildKey(anyString(), anyString(), anyString()))
+                .thenAnswer(inv -> "aiot:" + inv.getArgument(0) + ":" + inv.getArgument(1) + ":" + inv.getArgument(2));
+        when(redisUtils.buildGlobalKey(anyString(), anyString(), anyString()))
                 .thenAnswer(inv -> "aiot:" + inv.getArgument(0) + ":" + inv.getArgument(1) + ":" + inv.getArgument(2));
 
         deviceService = new DeviceServiceImpl();
@@ -349,7 +363,8 @@ class DeviceServiceImplTest {
         device.setGlobalDeviceId("gdev-1");
         device.setHomeId("home-1");
         when(deviceRepository.selectByIdentity("dev-1")).thenReturn(device);
-        when(deviceRepository.selectList(any())).thenReturn(List.of());
+        // 回归：非网关（无子设备）删除行为保持不变——解绑更新命中 0 行
+        when(deviceRepository.update(isNull(), any(LambdaUpdateWrapper.class))).thenReturn(0);
 
         deviceService.deleteDevice("dev-1");
 
@@ -364,16 +379,43 @@ class DeviceServiceImplTest {
     }
 
     @Test
-    void deleteDevice_shouldRejectWhenGatewayHasSubDevices() {
+    void deleteDevice_shouldUnbindSubDevicesWhenDeletingGateway() {
         Device gateway = new Device();
         gateway.setId("gw-1");
-        gateway.setGlobalDeviceId("gw-1");
+        gateway.setGlobalDeviceId("gdev-gw-1");
+        gateway.setHomeId("home-1");
         when(deviceRepository.selectByIdentity("gw-1")).thenReturn(gateway);
-        when(deviceRepository.selectList(any())).thenReturn(List.of(new Device()));
+        // 网关名下存在 2 个子设备
+        when(deviceRepository.update(isNull(), any(LambdaUpdateWrapper.class))).thenReturn(2);
 
-        BusinessException ex = assertThrows(BusinessException.class, () -> deviceService.deleteDevice("gw-1"));
-        assertEquals(ResultCode.FORBIDDEN, ex.getResultCode());
-        verify(deviceRepository, never()).deleteById(any(String.class));
+        deviceService.deleteDevice("gw-1");
+
+        // [AC-2.3] 子设备仅解绑：清空 gatewayId（不删除子设备本体、不改其家庭/房间归属）
+        ArgumentCaptor<LambdaUpdateWrapper> unbindCaptor =
+                ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(deviceRepository).update(isNull(), unbindCaptor.capture());
+        LambdaUpdateWrapper<Device> unbindWrapper = unbindCaptor.getValue();
+        assertTrue(String.valueOf(unbindWrapper.getSqlSet()).contains("gateway"));
+        assertTrue(unbindWrapper.getSqlSegment().contains("gateway"));
+        assertTrue(unbindWrapper.getParamNameValuePairs().containsValue("gw-1"));
+
+        // 网关本体被删除
+        verify(deviceRepository).deleteById("gw-1");
+
+        // [AC-2.3] 仅清理网关自身凭证；子设备凭证必须保留（子设备仍在册，失能即回归缺陷）
+        ArgumentCaptor<LambdaQueryWrapper<DeviceCredential>> credentialCaptor =
+                ArgumentCaptor.forClass(LambdaQueryWrapper.class);
+        verify(credentialRepository).delete(credentialCaptor.capture());
+        LambdaQueryWrapper<DeviceCredential> credentialWrapper = credentialCaptor.getValue();
+        credentialWrapper.getSqlSegment(); // 物化惰性 WHERE 参数：仅按网关 id 删除凭证
+        assertTrue(credentialWrapper.getParamNameValuePairs().containsValue("gw-1"));
+
+        // 网关影子清理 + 删除事件仍按既有约定发布
+        verify(redisUtils).delete("aiot:device:shadow:reported:gdev-gw-1");
+        verify(redisUtils).delete("aiot:device:shadow:desired:gdev-gw-1");
+        verify(redisUtils).delete("aiot:device:shadow:meta:gdev-gw-1");
+        verify(redisUtils).delete("aiot:device:shadow:version:gdev-gw-1");
+        verify(redisUtils).addToStream(eq("aiot:stream:device-event"), any());
     }
 
     private Product product(String productKey, int nodeType) {

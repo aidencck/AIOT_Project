@@ -62,6 +62,32 @@ export interface DeviceUpdateReq {
   firmwareVersion?: string;
 }
 
+// 设备详情（GET /api/v1/devices/{deviceId}）
+export interface AdminDeviceDetail {
+  id: string;
+  deviceId?: string;
+  globalDeviceId?: string;
+  deviceName?: string;
+  productKey?: string;
+  deviceSn?: string;
+  authIdentity?: string;
+  status?: number;
+  homeId?: string;
+  roomId?: string;
+  gatewayId?: string;
+  firmwareVersion?: string;
+  lastHeartbeatTime?: string;
+  deviceSecret?: string;
+}
+
+// 设备影子（GET /api/v1/devices/{deviceId}/shadow）
+export interface DeviceShadow {
+  reported?: Record<string, unknown>;
+  desired?: Record<string, unknown>;
+  delta?: Record<string, unknown>;
+  meta?: Record<string, unknown>;
+}
+
 export interface PageResponse<T> {
   total: number;
   pageNo: number;

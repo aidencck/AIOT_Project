@@ -25,6 +25,9 @@ class GatewayHeaderAuthInterceptorTest {
     private static final String USER_PHONE_HEADER = "X-User-Phone";
     private static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
     private static final String AUTHORIZATION_HEADER = "Authorization";
+    // 长度 ≥ InternalTokenUtils.MIN_TOKEN_LENGTH(24)，满足内部令牌最小长度阈值
+    private static final String VALID_TOKEN = "internal-secret-token-0123456789";
+    private static final String WRONG_TOKEN = "internal-wrong-token-9876543210";
 
     private final GatewayHeaderAuthInterceptor interceptor = new GatewayHeaderAuthInterceptor();
 
@@ -85,10 +88,10 @@ class GatewayHeaderAuthInterceptorTest {
 
     @Test
     void shouldAllowInternalRequestWithValidTokenAndBindContextWhenHeaderPresent() {
-        ReflectionTestUtils.setField(interceptor, "internalToken", "secret-token");
+        ReflectionTestUtils.setField(interceptor, "internalToken", VALID_TOKEN);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI("/api/v1/internal/sync");
-        request.addHeader(INTERNAL_TOKEN_HEADER, "secret-token");
+        request.addHeader(INTERNAL_TOKEN_HEADER, VALID_TOKEN);
         request.addHeader(USER_ID_HEADER, "internal-user");
         request.addHeader(GLOBAL_USER_ID_HEADER, "global-internal-user");
 
@@ -101,10 +104,10 @@ class GatewayHeaderAuthInterceptorTest {
 
     @Test
     void shouldRejectInternalRequestWhenTokenInvalid() {
-        ReflectionTestUtils.setField(interceptor, "internalToken", "secret-token");
+        ReflectionTestUtils.setField(interceptor, "internalToken", VALID_TOKEN);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRequestURI("/api/v1/internal/sync");
-        request.addHeader(INTERNAL_TOKEN_HEADER, "bad-token");
+        request.addHeader(INTERNAL_TOKEN_HEADER, WRONG_TOKEN);
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> interceptor.preHandle(request, new MockHttpServletResponse(), new Object()));

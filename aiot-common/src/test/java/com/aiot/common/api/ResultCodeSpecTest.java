@@ -14,7 +14,7 @@ class ResultCodeSpecTest {
 
     /** 传输语义码集合（<1000），对应 HTTP 传输层语义。 */
     private static final List<Integer> TRANSPORT_CODES =
-            List.of(200, 400, 401, 403, 404, 405, 500);
+            List.of(200, 400, 401, 403, 404, 405, 429, 500, 503, 504);
 
     @Test
     void allCodesShouldBeUnique() {

@@ -1,8 +1,10 @@
 package com.aiot.rule.controller;
 
 import com.aiot.rule.service.DeadLetterQueueService;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -18,6 +20,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/ops")
 @Tag(name = "死信队列运维", description = "设备事件流死信队列查询与重放")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class DeadLetterController {
 
     private final DeadLetterQueueService deadLetterQueueService;

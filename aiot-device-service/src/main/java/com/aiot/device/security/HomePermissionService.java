@@ -5,6 +5,7 @@ import com.aiot.common.api.ResultCode;
 import com.aiot.common.dto.home.HomeRoomRelationCheckResp;
 import com.aiot.common.exception.BusinessException;
 import com.aiot.common.http.CrossServiceHttpExecutor;
+import com.aiot.common.tenant.TenantContext;
 import com.aiot.device.utils.UserContext;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.beans.factory.annotation.Value;
@@ -55,6 +56,7 @@ public class HomePermissionService {
                         .defaultHeader("X-User-Id", userInfo.getUserId())
                         .defaultHeader("X-Global-User-Id", userInfo.getGlobalUserId())
                         .defaultHeader("X-User-Phone", StringUtils.hasText(userInfo.getPhone()) ? userInfo.getPhone() : "")
+                        .defaultHeader("X-Tenant-Id", TenantContext.getOrDefault())
                         .build()
                         .get()
                         .uri(uriBuilder -> uriBuilder
@@ -91,6 +93,7 @@ public class HomePermissionService {
                         .clone()
                         .baseUrl(baseUrl)
                         .defaultHeader("X-Internal-Token", internalToken)
+                        .defaultHeader("X-Tenant-Id", TenantContext.getOrDefault())
                         .build()
                         .get()
                         .uri(uriBuilder -> {

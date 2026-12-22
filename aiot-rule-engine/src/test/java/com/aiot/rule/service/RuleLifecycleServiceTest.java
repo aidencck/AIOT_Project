@@ -6,6 +6,7 @@ import com.aiot.common.event.DeviceEventType;
 import com.aiot.rule.dto.RuleApproveRequest;
 import com.aiot.rule.dto.RuleDraftRequest;
 import com.aiot.rule.dto.RuleDraftResponse;
+import com.aiot.rule.dto.RuleUpdateRequest;
 import com.aiot.rule.model.RuleDefinition;
 import com.aiot.rule.repository.RuleDefinitionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -114,9 +115,52 @@ class RuleLifecycleServiceTest {
     void shouldRejectUnknownActionTypeInDraft() {
         RuleDraftRequest request = new RuleDraftRequest();
         request.setRequirement("设备离线告警");
-        request.setActionType("UNKNOWN_ACTION");
+        request.setActionType("FOO");
 
         assertThrows(IllegalArgumentException.class, () -> ruleLifecycleService.draftRule(request));
+        verify(ruleDefinitionRepository, never()).save(any(RuleDefinition.class));
+    }
+
+    @Test
+    void shouldAcceptNotifyActionTypeInDraft() {
+        RuleDraftRequest request = new RuleDraftRequest();
+        request.setRequirement("规则命中通知到人");
+        request.setEventType("DEVICE_OFFLINE");
+        request.setActionType("notify");
+
+        RuleDraftResponse response = ruleLifecycleService.draftRule(request);
+
+        assertEquals("NOTIFY", response.getActionType());
+        ArgumentCaptor<RuleDefinition> captor = ArgumentCaptor.forClass(RuleDefinition.class);
+        verify(ruleDefinitionRepository).save(captor.capture());
+        assertEquals("NOTIFY", captor.getValue().getActionType());
+    }
+
+    @Test
+    void shouldAcceptNotifyActionTypeInUpdateRule() {
+        RuleDefinition rule = draftDefinition("rule-1");
+        when(ruleDefinitionRepository.findById("rule-1")).thenReturn(rule);
+        RuleUpdateRequest request = new RuleUpdateRequest();
+        request.setConditionEventType("DEVICE_OFFLINE");
+        request.setActionType("NOTIFY");
+        request.setActionPayload("{\"channel\":\"WECOM\"}");
+
+        RuleDraftResponse response = ruleLifecycleService.updateRule("rule-1", request);
+
+        assertEquals("NOTIFY", response.getActionType());
+        assertEquals("NOTIFY", rule.getActionType());
+        verify(ruleDefinitionRepository).save(rule);
+    }
+
+    @Test
+    void shouldRejectUnknownActionTypeInUpdateRule() {
+        RuleDefinition rule = draftDefinition("rule-1");
+        when(ruleDefinitionRepository.findById("rule-1")).thenReturn(rule);
+        RuleUpdateRequest request = new RuleUpdateRequest();
+        request.setConditionEventType("DEVICE_OFFLINE");
+        request.setActionType("FOO");
+
+        assertThrows(IllegalArgumentException.class, () -> ruleLifecycleService.updateRule("rule-1", request));
         verify(ruleDefinitionRepository, never()).save(any(RuleDefinition.class));
     }
 

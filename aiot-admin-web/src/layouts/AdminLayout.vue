@@ -9,12 +9,20 @@ const authStore = useAuthStore();
 
 const menuGroups = [
   { label: '概览', items: [{ label: '工作台', path: '/dashboard' }] },
-  { label: '组织域', items: [{ label: '家庭管理', path: '/homes' }, { label: '房间管理', path: '/rooms' }] },
+  {
+    label: '组织域',
+    items: [
+      { label: '家庭管理', path: '/homes' },
+      { label: '房间管理', path: '/rooms' },
+      { label: '租户管理', path: '/tenants' }
+    ]
+  },
   {
     label: '设备域',
     items: [
       { label: '产品建模', path: '/products' },
       { label: '设备台账', path: '/devices' },
+      { label: '设备指令', path: '/commands' },
       { label: 'OTA治理', path: '/ota' }
     ]
   },

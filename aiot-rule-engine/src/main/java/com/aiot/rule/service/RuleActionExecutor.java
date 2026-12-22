@@ -133,9 +133,29 @@ public class RuleActionExecutor {
             log.info("Rule action NOTIFY success, ruleId={}, eventId={}, channel={}, attempts={}",
                     rule.getRuleId(), event.getEventId(), result.getChannel(), result.getAttempts());
         } else {
-            log.warn("Rule action NOTIFY failed, ruleId={}, eventId={}, channel={}, attempts={}, error={}",
-                    rule.getRuleId(), event.getEventId(), result.getChannel(), result.getAttempts(), result.getErrorMessage());
+            // 分发失败为准静默路径（NotificationDispatchService 契约：不向上抛异常以维持 Stream 消费语义）。
+            // 升级为 error 并显式标注失败类别，供告警收敛与排障区分「通道未启用 / 未知通道 / 发送失败」。
+            log.error("Rule action NOTIFY failed, reason={}, ruleId={}, eventId={}, channel={}, attempts={}, error={}",
+                    classifyFailureReason(result), rule.getRuleId(), event.getEventId(),
+                    result.getChannel(), result.getAttempts(), result.getErrorMessage());
         }
+    }
+
+    /**
+     * 归类分发失败原因：{@code attempts == 0} 表示尚未真正发起发送（通道未启用 / 未知通道），
+     * 其余为已尝试发送但最终失败（SEND_FAILED）。
+     */
+    private String classifyFailureReason(NotificationResult result) {
+        if (result.getAttempts() <= 0) {
+            String error = result.getErrorMessage();
+            if (error != null && error.contains("未启用")) {
+                return "CHANNEL_DISABLED";
+            }
+            if (error != null && error.contains("未知通知通道")) {
+                return "UNKNOWN_CHANNEL";
+            }
+        }
+        return "SEND_FAILED";
     }
 
     private NotificationMessage buildNotificationMessage(RuleDefinition rule, DeviceEvent event) {

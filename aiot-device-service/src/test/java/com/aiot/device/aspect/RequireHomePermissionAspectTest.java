@@ -3,7 +3,9 @@ package com.aiot.device.aspect;
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
 import com.aiot.device.annotation.RequireHomePermission;
+import com.aiot.device.controller.OtaController;
 import com.aiot.device.dto.DeviceReq;
+import com.aiot.device.dto.OtaUpgradeTaskCreateReq;
 import com.aiot.device.entity.Device;
 import com.aiot.device.entity.OtaUpgradeTask;
 import com.aiot.device.repository.DeviceRepository;
@@ -134,6 +136,27 @@ class RequireHomePermissionAspectTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> aspect.before(joinPoint, annotation));
         assertEquals(ResultCode.VALIDATE_FAILED, ex.getResultCode());
         assertEquals("缺少家庭标识，无法鉴权", ex.getMessage());
+    }
+
+    // Implements [BO-14] 创建 OTA 任务必须对请求体 homeId 做强归属/权限校验（fail-closed，minRole=Admin(2)）
+    @Test
+    void shouldEnforceOtaTaskCreatePermissionFromRequestBody() throws Exception {
+        OtaUpgradeTaskCreateReq req = new OtaUpgradeTaskCreateReq();
+        req.setHomeId("home-ota");
+
+        JoinPoint joinPoint = mock(JoinPoint.class);
+        MethodSignature signature = mock(MethodSignature.class);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{req});
+        when(joinPoint.getSignature()).thenReturn((Signature) signature);
+        when(signature.getParameterNames()).thenReturn(new String[]{"req"});
+
+        RequireHomePermission annotation = OtaController.class
+                .getMethod("createTask", OtaUpgradeTaskCreateReq.class)
+                .getAnnotation(RequireHomePermission.class);
+
+        aspect.before(joinPoint, annotation);
+
+        verify(homePermissionService).requireHomePermission("home-ota", 2, "无权限在该家庭创建OTA任务");
     }
 
     private RequireHomePermission annotation(String methodName, Class<?>... paramTypes) throws Exception {

@@ -50,9 +50,10 @@ class AuthInterceptorTest {
 
     @Test
     void shouldAuthorizeInternalCallByToken() {
-        ReflectionTestUtils.setField(interceptor, "internalToken", "token-1");
+        // 内部令牌长度须 ≥ InternalTokenUtils.MIN_TOKEN_LENGTH(24)，否则 fail-closed
+        ReflectionTestUtils.setField(interceptor, "internalToken", "internal-secret-token-0123456789");
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/internal/homes/permission");
-        request.addHeader("X-Internal-Token", "token-1");
+        request.addHeader("X-Internal-Token", "internal-secret-token-0123456789");
         request.addHeader("X-User-Id", "u-2");
         request.addHeader("X-Global-User-Id", "gu-2");
 

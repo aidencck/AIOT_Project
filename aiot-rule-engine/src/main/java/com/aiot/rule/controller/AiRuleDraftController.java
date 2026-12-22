@@ -4,7 +4,9 @@ import com.aiot.rule.dto.RuleDraftRequest;
 import com.aiot.rule.dto.RuleDraftResponse;
 import com.aiot.rule.service.RuleLifecycleService;
 import io.swagger.v3.oas.annotations.Operation;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/ai")
 @Tag(name = "AI 规则草稿", description = "AI 规则草稿生成接口")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class AiRuleDraftController {
 
     private final RuleLifecycleService ruleLifecycleService;

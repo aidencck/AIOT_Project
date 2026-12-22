@@ -6,7 +6,9 @@ import com.aiot.device.service.DeviceShadowService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/devices/{deviceId}/shadow")
 @Validated
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class DeviceShadowController {
 
     @Autowired

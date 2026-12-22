@@ -9,7 +9,9 @@ import com.aiot.rule.dto.AiEdgeDiagnosisReportRequest;
 import com.aiot.rule.service.AiDiagnosisService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -29,6 +31,7 @@ import java.util.List;
 @RequestMapping("/api/v1/ai")
 @Validated
 @Tag(name = "AI 诊断", description = "AI 诊断、反馈与案例检索接口")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class AiDiagnosisController {
 
     private final AiDiagnosisService aiDiagnosisService;

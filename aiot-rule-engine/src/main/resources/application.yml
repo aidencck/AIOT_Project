@@ -25,6 +25,11 @@ ai:
     num-ctx: ${AI_LLM_NUM_CTX:2048}
 
 aiot:
+  # Implements [BO-5]：运维域写端点（告警/工单/AI 控制面）平台管理员手机号白名单（逗号分隔）；
+  # 留空=fail-closed 禁止写。与 device-service 同名，供 aiot-common PlatformRoleService 复用。
+  security:
+    platform:
+      admin-phones: ${AIOT_PLATFORM_ADMIN_PHONES:}
   ai:
     eval:
       report-dir: ${AIOT_AI_EVAL_REPORT_DIR:training/data/reports}

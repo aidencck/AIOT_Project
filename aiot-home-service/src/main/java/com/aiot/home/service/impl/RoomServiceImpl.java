@@ -64,7 +64,7 @@ public class RoomServiceImpl implements RoomService {
     public void updateRoom(String roomId, String homeId, RoomUpdateReq req, String userId) {
         Room room = roomRepository.selectById(roomId);
         if (room == null) {
-            throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND, "房间不存在");
+            throw new BusinessException(ResultCode.ROOM_NOT_FOUND, "房间不存在");
         }
 
         // 二次校验资源归属，防止通过伪造 homeId 参数越权更新其他家庭房间
@@ -84,7 +84,7 @@ public class RoomServiceImpl implements RoomService {
     public void deleteRoom(String roomId, String homeId, String userId) {
         Room room = roomRepository.selectById(roomId);
         if (room == null) {
-            throw new BusinessException(ResultCode.VALIDATE_FAILED, "房间不存在");
+            throw new BusinessException(ResultCode.ROOM_NOT_FOUND, "房间不存在");
         }
 
         // 二次校验资源归属，防止通过伪造 homeId 参数越权删除其他家庭房间

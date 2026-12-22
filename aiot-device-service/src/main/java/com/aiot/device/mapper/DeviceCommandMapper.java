@@ -23,4 +23,16 @@ public interface DeviceCommandMapper extends BaseMapper<DeviceCommand> {
               AND created_at < #{deadline}
             """)
     int markTimeoutBefore(@Param("deadline") LocalDateTime deadline);
+
+    /**
+     * Implements [T1]：下行桥接成功后回填 MQTT/EMQX 侧下行消息 ID。
+     * 以 command_id（幂等键）为唯一条件，命中即更新 message_id。
+     */
+    @Update("""
+            UPDATE device_command
+            SET message_id = #{messageId}, updated_at = NOW()
+            WHERE command_id = #{commandId}
+              AND is_deleted = 0
+            """)
+    int updateMessageIdByCommandId(@Param("commandId") String commandId, @Param("messageId") String messageId);
 }

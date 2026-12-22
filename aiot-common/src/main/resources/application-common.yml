@@ -124,6 +124,10 @@ spring:
       on-profile: dev,test
 
 aiot:
+  # Implements [BO-8]：开发/测试环境允许无密钥降级（明文透传），避免本地构建/测试被 fail-fast 阻断；
+  # staging/prod 保持默认 secretRequired=true（fail-fast，密钥缺失即拒绝启动）。
+  security:
+    device-secret-required: false
   openapi:
     public:
       enabled: ${AIOT_OPENAPI_PUBLIC_ENABLED:true}

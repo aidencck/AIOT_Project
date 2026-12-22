@@ -14,7 +14,17 @@ public enum ResultCode {
     DEVICE_NOT_FOUND(40401, "设备不存在"),
     PRODUCT_NOT_FOUND(40402, "产品不存在"),
     DEVICE_OFFLINE(50301, "设备已离线，无法下发指令"),
-    IDEMPOTENT_REPLAY(40902, "重复请求：幂等键已被处理");
+    IDEMPOTENT_REPLAY(40902, "重复请求：幂等键已被处理"),
+    // 域段补齐（T-API-12 / ADR-0012）：改写自原用泛化码抛出的真实错误路径
+    PROVISION_TOKEN_INVALID(40101, "配网 Token 无效或已过期"),
+    ROOM_NOT_FOUND(40403, "房间不存在"),
+    TENANT_NOT_FOUND(40404, "租户不存在"),
+    OTA_FIRMWARE_ALREADY_EXISTS(40903, "同产品版本固件包已存在"),
+    TENANT_MEMBER_EXISTS(40904, "用户已是该租户成员"),
+    // 网关传输语义码（T-API-13 / ADR-0012）：网关自身产生的传输层错误，code 与 HTTP 状态码一一对齐（<1000）
+    TOO_MANY_REQUESTS(429, "请求过于频繁，请稍后重试"),
+    SERVICE_UNAVAILABLE(503, "服务暂时不可用，请稍后重试"),
+    GATEWAY_TIMEOUT(504, "网关请求超时");
 
     private final Integer code;
     private final String message;

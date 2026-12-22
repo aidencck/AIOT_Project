@@ -1,4 +1,4 @@
-package com.aiot.device.security;
+package com.aiot.common.security;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -9,10 +9,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 平台角色源（阶段一：静态配置角色源，fail-closed）。
+ * 平台角色源（阶段一：静态配置角色源，fail-closed，下沉至 aiot-common 供各服务复用）。
  * <p>
- * 平台目录（产品 / 物模型）写操作仅平台管理员可用。阶段一以手机号白名单
- * （配置项 {@code aiot.security.platform.admin-phones}，逗号分隔）作为角色判据；
+ * 平台目录（产品 / 物模型）与运维域（告警 / 工单 / AI 控制面）写操作仅平台管理员可用。
+ * 阶段一以手机号白名单（配置项 {@code aiot.security.platform.admin-phones}，逗号分隔）作为角色判据；
  * 白名单为空时 {@link #isPlatformAdmin(String)} 恒返回 false（fail-closed：宁可拒绝、不误放）。
  * <p>
  * 演进路径（阶段二：DB 角色列 + JWT role claim + 网关透传）见

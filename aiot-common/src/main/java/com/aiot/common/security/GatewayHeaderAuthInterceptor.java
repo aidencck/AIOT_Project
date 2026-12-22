@@ -13,13 +13,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-
 /**
  * 统一网关透传身份拦截器：
  * - 非 internal 接口：要求 X-User-Id 由网关透传
  * - internal 接口：要求 X-Internal-Token 校验通过
+ *
+ * <p>内部鉴权（令牌匹配 + 长度阈值）唯一实现复用 {@link InternalTokenUtils}。
+ * 内部路径判定由 {@link #isInternalPath(String)} 抽出，子类可覆写以扩展内部前缀
+ * （如 mqtt-adapter 需把 {@code /api/v1/mqtt/} 一并纳入内部校验）。</p>
  */
 @Slf4j
 public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
@@ -42,7 +43,7 @@ public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if (request.getRequestURI().startsWith("/api/v1/internal/")) {
+        if (isInternalPath(request.getRequestURI())) {
             validateInternalToken(request);
             bindUserContextFromHeaders(request);
             return true;
@@ -71,20 +72,22 @@ public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
         TenantContext.clear();
     }
 
-    private void validateInternalToken(HttpServletRequest request) {
-        String providedInternalToken = request.getHeader(INTERNAL_TOKEN_HEADER);
-        if (!StringUtils.hasText(internalToken)
-                || !StringUtils.hasText(providedInternalToken)
-                || !isTokenMatched(internalToken.trim(), providedInternalToken.trim())) {
-            throw new BusinessException(ResultCode.UNAUTHORIZED, "内部调用鉴权失败");
-        }
+    /**
+     * 内部鉴权路径判定（可覆写以扩展内部前缀）。
+     * 默认仅 {@code /api/v1/internal/}；mqtt-adapter 等内部入站服务可覆写追加自有关联前缀。
+     */
+    protected boolean isInternalPath(String uri) {
+        return uri != null && uri.startsWith("/api/v1/internal/");
     }
 
-    private boolean isTokenMatched(String configured, String provided) {
-        return MessageDigest.isEqual(
-                configured.getBytes(StandardCharsets.UTF_8),
-                provided.getBytes(StandardCharsets.UTF_8)
-        );
+    // Implements [AC-1]：令牌配置缺失/过短或请求令牌不匹配一律 fail-closed，令牌口径单源 InternalTokenUtils
+    private void validateInternalToken(HttpServletRequest request) {
+        String providedInternalToken = request.getHeader(INTERNAL_TOKEN_HEADER);
+        if (!InternalTokenUtils.isConfigured(internalToken)
+                || !StringUtils.hasText(providedInternalToken)
+                || !InternalTokenUtils.matches(internalToken.trim(), providedInternalToken.trim())) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "内部调用鉴权失败");
+        }
     }
 
     private void bindUserContextFromHeaders(HttpServletRequest request) {

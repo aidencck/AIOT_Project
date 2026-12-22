@@ -37,4 +37,13 @@ public interface DeviceCommandService {
      * @return 被标记为 TIMEOUT 的指令数量
      */
     int markTimeouts(long timeoutMs);
+
+    /**
+     * Implements [T1]：MQTT 下行桥接成功后回填 device_command.message_id（MQTT/EMQX 侧下行消息 ID）。
+     *
+     * @param commandId 指令幂等键（唯一命中条件）
+     * @param messageId 下行消息 ID
+     * @return 命中并更新返回 true；指令不存在返回 false
+     */
+    boolean markDispatched(String commandId, String messageId);
 }

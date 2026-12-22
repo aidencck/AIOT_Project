@@ -13,7 +13,9 @@ import com.aiot.home.utils.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -40,6 +42,7 @@ import java.util.List;
 @RequestMapping("/api/v1/homes")
 @Validated
 @Tag(name = "家庭接口", description = "家庭管理相关接口")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class HomeController {
 
     @Autowired
@@ -69,6 +72,20 @@ public class HomeController {
     public List<HomeResp> listMyHomes() {
         String userId = UserContext.get().getUserId();
         return homeService.listUserHomes(userId);
+    }
+
+    /**
+     * 查询单个家庭详情
+     */
+    @Operation(summary = "查询家庭详情", description = "查询指定家庭的详情（需为家庭成员，非成员不可见）")
+    @ApiResponse(responseCode = "200", description = "成功")
+    @ApiResponse(responseCode = "403", description = "无权限（非本家庭成员）")
+    @ApiResponse(responseCode = "404", description = "家庭不存在")
+    @GetMapping("/{homeId}")
+    @RequireHomeRole(minRole = 3, homeIdParam = "homeId")
+    public HomeResp getHomeDetail(@PathVariable @NotBlank(message = "homeId 不能为空") @Parameter(description = "家庭ID") String homeId) {
+        String userId = UserContext.get().getUserId();
+        return homeService.getHomeDetail(homeId, userId);
     }
 
     /**

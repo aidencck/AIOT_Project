@@ -86,5 +86,5 @@ updated_at: 2026-09-09
     *   **内容**：`DeviceService` 接收到 API 控制指令后，通过 MQTT 客户端或 EMQX HTTP API 将 Payload 下发至 `/sys/{productId}/{deviceName}/thing/service/property/set`。
 *   [x] **任务 4.2：指令回执与影子状态同步 (Backend)**
     *   **内容**：处理设备的执行 ACK 回执，更新 Redis 设备影子的 `reported` 状态，并通知调用方。
-*   [ ] **任务 4.3：端到端 (E2E) 自动化集成测试 (QA)**
+*   [x] **任务 4.3：端到端 (E2E) 自动化集成测试 (QA)**
     *   **内容**：编写自动化测试脚本，模拟 1000 个设备并发接入、上报数据，以及并发指令下发，输出压测与正确性报告。

@@ -33,6 +33,7 @@
 | R2 | Redis Stream 积压（9.8w 条），诊断时效失效 | Stream backlog 实测 | 建立消费者积压监控 + 治理：`StreamBacklogMetrics`(PEL 口径修正) + `StreamBacklogMigrationGate`(XCLAIM 迁移) + `StreamRetentionTrimmer`(XTRIM MAXLEN) + Prometheus 告警 | 已落地（2026-09，编译通过） |
 | R3 | 数据维度覆盖率 <0.1%（room_id/gateway_id/firmware），AI 缺业务维度 | 覆盖率实测 | L2 数据工程补全：Flyway `V1_1_6/1_1_7/1_1_8` + `V1_0_6` 回填 room/firmware/gateway 维度 | 已落地（2026-09，迁移已应用 + 确定性种子回填验证，room/firmware/gateway 覆盖率均 100% ≥ 0.9） |
 | R6 | 设备影子 key 前缀随 TenantContext 分裂：HTTP 侧写 desired 带租户前缀、Stream 消费者写 reported 无租户前缀 → 同设备读写 key 不一致，reported 永不收敛（阻断指令下发闭环正确性） | 修复前实测设备 `2135376676631748609` 两套 key 并存：`aiot:platform:device:shadow:desired:{id}` ↔ `aiot:device:shadow:reported:{id}`；压测 shadow_converged_rate=0 → 修复后同脚本 shadow_converged_rate=1.0000（1000 台并发，p95=342.847ms） | 新增 `RedisUtils.buildGlobalKey`（恒定旧格式、不参与租户前缀），`DeviceShadowServiceImpl` 影子状态/版本/meta 与 `DeviceServiceImpl.cleanShadowKeys` 统一走全局 Key 口径；回归测试 `DeviceShadowServiceImplTest#updateReportedShadow_shouldUseGlobalKeyNotTenantScopedKey` + 重跑 `scripts/test_command_loop_concurrency.sh` 断言 shadow_converged_rate≥0.99 | 已修复（2026-12-22，新增 `RedisUtils.buildGlobalKey`，影子读写/清理统一全局键口径；单测 10/10 + 5/5 全绿；千级并发压测 shadow_converged_rate=1.0000） |
+| R7 | aiot-auth-service 的 `auth:revoked` / `device:status` / `auth:credential` / `auth:credential-index` 键以全局唯一 deviceId/identity 为标识，却使用租户感知 `buildKey`；当前 `revokeDeviceAccess` / `refreshDeviceAuthCache` 无 Controller 调用（API 休眠）故未激活；一旦挂到带 `X-Tenant-Id` 的网关路径，写侧带租户前缀、EMQX 认证读侧无前缀 → 吊销静默失效（安全 High） | `AuthServiceImpl` L324/442/466/467/485/516/527/550 使用 `buildKey`；全仓 grep 无 Controller 调用 `revokeDeviceAccess` / `refreshDeviceAuthCache` | 迁移到 `RedisUtils.buildGlobalKey` + 补否证测试（`verify(never()).buildKey`）；配合键语义门禁化 | 观察（latent 未激活；待迁移 `buildGlobalKey` + 否证测试消除） |
 
 ## 中优先级（P1，稳定性/性能）
 | # | 风险 | 证据 | 止损动作 | 状态 |
@@ -56,15 +57,24 @@
 | D7 | 文档与代码不一致（成熟度列/状态列/PROJECT_STATUS） | rule-engine 成熟度曾三源互斥；PROJECT_STATUS 称已设计 tenant 表 | W0.2 漂移门禁（成熟度/服务表/README 已对齐）+ W4.1 全量文档对齐 | 待处理 |
 | D8 | 缺失模块（时序查询 BFF；告警通知服务已于 2026-12-22 落地 aiot-rule-engine/notify 企业微信通道） | 告警到人已落地；时序查询 BFF 未落地 | W3.2 按经营决策二选一（可延后/不做） | 待处理 |
 
-## 治理过程风险（Vibe 编排观测）
+## 执行期发现台账（Findings Triage，F 行）
 
-> 来源：2026-12-22 会话内实测（非代码事实，属**过程/工作机制**风险）。G 前缀行不参与 struct_debt（`^D\d+$`）与 P0/P1（`^[RS]\d+$`）机器解析，仅作人工观测台账。
+> 来源：2026-12-22/23 会话内实测（非代码事实，属**过程/工作机制**风险）+ Trae 编排执行期发现。
+> **本表由 G 前缀观测台账升级而来**（历史映射留痕：G1→F1 / G2→F2 / G3→F3），F 行**参与**机器校验（口径 SSOT = `.trae/governance/gates.json → findings_triage`，守护门禁 = `scripts/check_findings_triage.sh`）：每条发现必须带「来源 / 严重度 / 机器锚点证据 / 裁决（`fix`|`defer`|`wontfix`）/ 裁决依据 / 状态」。
+> 判据：**裁决=`fix` 必须结清**（状态命中「已修复/已解决/已关闭/已落地/已完成」）；**裁决=`defer`|`wontfix` 必须给裁决依据**（`defer` 另需到期日 `YYYY-MM-DD`）；证据须含 ≥1 个可达的 `反引号` 机器锚点。
+> F 行**不参与** `struct_debt`（`^D\d+$`）与 P0/P1（`^[RS]\d+$`）解析——它服务的是「执行期发现 → 裁决 → 回写」反馈环，不是产品结构债。
+> 采集节律：每轮任务收尾由任务卡「执行期发现」段汇总至此；无发现时显式声明「本轮无发现」。
 
-| # | 风险 | 证据 | 止损动作 | 状态 |
-|---|---|---|---|---|
-| G1 | 共享工作区存在**并发写**（违反 `.cursorrules` §9 / AGENTS.md §7「多任务并行须独立 git worktree」），导致门禁结果与文件内容抖动 | ① 同一 `gates.json` 两次读取间 `struct_debt.negative_test.cmd` 由 `check_gate_selftest.sh struct_debt` 变为 `vibe_metrics.sh --assert`；② `check_gate_selftest.sh` 的 `IMPLEMENTED` 已含 `rule_mirror` 但 `run_dim` 无对应 case（**半应用写入**）；③ 工作区含非本任务来源的 M 文件：`aiot-device-service/DeviceServiceImpl.java`、`aiot-rule-engine/RuleLifecycleService.java`、`aiot-common/DeviceEventType.java`、`aiot-shadow-service/DeviceEventSubscriber.java` | 本任务收敛后统一以独立 `git worktree` 隔离；写前记录 mtime 快照、写后校验；门禁结论须**连跑两次一致**方采信 | 观察 |
-| G2 | 治理资产**冗余熵增**：① 同一治理指标（`governance_landing_ratio` / `capability_closure_rate` 等）在多份文档**手写复述**，随轮次漂移（如 `11/13≈0.846` 与实测 13/15 不一致）；② 三份并行治理清单（WBS / OP / T）碎片化，无唯一入口；③ 未跟踪游离资产散落根目录（研究稿 / 残留图片） | 本轮实测：口径冗余 7 处（agent-spec 2 / PRODUCT_STRENGTH 3 / WBS 2）；游离文件 3 项（`VIBECODING_STATE_OF_ART_2026.md`、`wiki-auth-qr.png`、`docs/prototypes/`） | 口径单源：文档数值一律指向 `.trae/status_snapshot.json`（禁手写复述）；计划清单收敛至 WBS §6/§8 唯一台账（OP/T 仅留痕）；游离资产归档 `.trae/documents/` 并登记 `sources/INDEX.md` | 已收敛（2026-12-22） |
-| G3 | **宿主层 harness 违反 lethal trifecta**：Trae 宿主 `~/.trae/permission/global.json` 同时具备三要素——① 私密数据：`resourceAuthorization.filesystem.readWrite` 含 `/Users/aiden/.ssh`（私钥可写）；② 不可信内容：`customProfiles.approval.network.default="allow"` + `rules.mcpRules={}`（无默认策略）；③ 对外通信：`curl *`/`git *`/`ssh-keygen *`/`bash *`=`allow@host`。放大器：`shellFileProtection=false` + `deleteToolApproval=false` + `mv *`=`allow@host`（解释 G1 并发「搬走」交付物）。**这是本项目 vibe coding 落地的最大暴露面**（项目层治理正确，风险在宿主层） | 实测 `~/.trae/permission/global.json`（一次性对照 SOTA 报告约束③「三要素永不同时出现」）；取证见 `.trae/documents/aiot-trae-vibe-landability-assessment.md` §2.3 | H-1 断数据面（`/Users/aiden/.ssh` 移出 `readWrite` → 移入 `readOnly`）+ H-2 deny-first 密钥路径 + H-3 危险命令降级（移除 `curl *`/`ssh-keygen *`/`bash *`/`mv *` 白名单，回落宿主默认）+ H-4 `approval.sceneRules` 硬化（`shellFileProtection`/`deleteToolApproval`/`mcpToolApproval`=true）；机械守护 = `scripts/check_host_harness.sh`（HF1–HF4，阈值 SSOT=`gates.json → host_harness`），CI 接入 `trae-memory-baseline` | 已修复（2026-12-22，`check_host_harness.sh`=SAFE 4/4） |
+| # | 发现 | 来源 | 严重度 | 证据 | 裁决 | 裁决依据 | 状态 |
+|---|---|---|---|---|---|---|---|
+| F1 | 共享工作区存在**并发写**（违反 `.cursorrules` §9 / AGENTS.md §7「多任务并行须独立 git worktree」），导致门禁结果与文件内容抖动 | human | P2 | `scripts/check_gate_selftest.sh` | defer | 多任务并行时强制独立 `git worktree`（AGENTS.md §7）；当前单任务无并发场景，到期 2027-03-31 复评 | 观察 |
+| F2 | 治理资产**冗余熵增**：① 同一治理指标在多份文档手写复述（`11/13≈0.846` 与实测 13/15 不一致）；② 三份并行治理清单碎片化无唯一入口；③ 未跟踪游离资产散落根目录 | human | P2 | `.trae/status_snapshot.json` | fix | 口径单源：文档数值一律指向快照（禁手写复述）；计划清单收敛至 WBS 唯一台账；游离资产归档 `.trae/documents/` 并登记 `sources/INDEX.md` | 已关闭（2026-12-22） |
+| F3 | **宿主层 harness 违反 lethal trifecta**：Trae 宿主 `~/.trae/permission/global.json` 同时具备「私密数据（`.ssh` 可写）+ 不可信内容（默认 allow）+ 对外通信（`curl *`/`git *`/`ssh-keygen *`/`bash *`=allow@host）」三要素 | human | P1 | `scripts/check_host_harness.sh` | fix | H-1 断数据面（`.ssh` 移出 readWrite）+ H-2 deny-first 密钥路径 + H-3 危险命令降级 + H-4 `approval.sceneRules` 硬化；机械守护 HF1–HF4 | 已修复（2026-12-22，SAFE 4/4） |
+| F4 | **子 Agent 口径冲突（无状态副作用）**：同一重构点两路子 Agent 分别给出 `strictInsertFill` 与 `strictUpdateFill` 互斥填充建议，无交叉校验即被采纳 | general_purpose_task | P2 | `aiot-common/src/main/java/com/aiot/common/config/MyMetaObjectHandler.java` | fix | 以 `MyMetaObjectHandler` 单一实现固化为口径（insert 走 `strictInsertFill` / update 走 `strictUpdateFill`）；并新增本台账门禁，把「执行期发现」从散落回传升级为机器校验 | 已修复（2026-12-23） |
+| F5 | **ADR 文档漂移**：`ADR-0013` 决策 D1 写「改 MyBatis-Plus 软删」而实为「MySQL 持久化 SSOT」，D2 写「无上下文写 `system`」而实为「保持 NULL」 | spec-reviewer | P2 | `docs/adr/0013-ops-persistence-and-operator-audit.md` | fix | 按代码事实修订 D1/D2 表述（文档向 code 收敛），避免后续按旧 ADR 反向实现 | 已修复（2026-12-23） |
+| F6 | **`mvn -am` 触发 surefire「无匹配测试」陷阱**：并行构建时被 `-am` 带起的模块若无匹配测试会直接失败，需 `-Dsurefire.failIfNoSpecifiedTests=false` | general_purpose_task | P2 | `pom.xml` | defer | 仅在本地 `-am` 并行构建时影响测试模块选择，不阻断 CI（CI 按模块显式指定套件）；到期 2027-03-31 复评是否收紧 surefire 配置 | 观察 |
+| F7 | **根入口索引漂移**：`AGENTS.md` §5.4 治理根图计数过时（标 `14` 门禁、实为 21；标 `否证 6/6`、实为 11/11），§9 门禁自检清单漏登记新门禁 `check_findings_triage.sh`（本任务 ft-verify 执行期实测发现） | vibe-ops-master | P2 | `AGENTS.md` | fix | 根图/自检索引向实测收敛：§5.4 计数改 21（=`ls scripts/check_*.sh` 实测）/ 否证 11/11（=`gates.json` runnable 维）；§9 以 `&&` 折叠并入 `check_findings_triage.sh`，守 `AGENTS.md ≤ 200 行` 硬上限（净 0 行） | 已修复（2026-12-23） |
+
 
 ## 教训（Lessons Learned）
 1. 小模型在上下文证据不足时输出收敛到默认安全值 → 必须在数据面解决，而非调 prompt。

@@ -111,8 +111,8 @@ public class ProvisionServiceImpl implements ProvisionService {
         if (tokenPayloadObj == null) {
             log.warn("Provision token invalid, auditId={}, tokenKey={}", auditId, redisKey);
             publishProvisionEvent(DeviceEventType.DEVICE_PROVISION_REJECTED, null, null, req,
-                    auditId, ResultCode.VALIDATE_FAILED.getCode(), "配网 Token 无效或已过期");
-            throw new BusinessException(ResultCode.VALIDATE_FAILED, "配网 Token 无效或已过期");
+                    auditId, ResultCode.PROVISION_TOKEN_INVALID.getCode(), "配网 Token 无效或已过期");
+            throw new BusinessException(ResultCode.PROVISION_TOKEN_INVALID, "配网 Token 无效或已过期");
         }
         ProvisionTokenPayload payload;
         try {

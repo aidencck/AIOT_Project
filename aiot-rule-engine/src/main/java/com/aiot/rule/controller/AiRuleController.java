@@ -9,7 +9,9 @@ import com.aiot.rule.dto.RuleUpdateRequest;
 import com.aiot.rule.service.RuleLifecycleService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -31,6 +33,7 @@ import java.util.Map;
 @RequestMapping("/api/v1/ai/rules")
 @Validated
 @Tag(name = "AI 规则", description = "AI 规则草稿与审批接口")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class AiRuleController {
 
     private final RuleLifecycleService ruleLifecycleService;

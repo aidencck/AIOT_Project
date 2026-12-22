@@ -85,8 +85,9 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Task, Skill, RunCommand, CheckComma
 
 1. 每轮闭环后套 `.trae/templates/RETROSPECTIVE_TEMPLATE.md` 复盘。
 2. 回写 `known-risks.md` 状态列（待处理 → 已修复/已缓解）；新教训沉淀到 `architecture-map.md` / runbook。
-3. 自我加强：若某 Agent 反复出同类错 → 直接迭代其 `.trae/agents/*.md` 或 `.trae/skills/*/SKILL.md` 定义。
-4. 度量：`知识库命中率 = 复用旧教训次数 / 总任务次数`，目标单调上升。
+3. **执行期发现台账（发现 → 裁决 → 回写 反馈环）**：执行/分析段 subagent 在回传中必填「执行期发现」（子 Agent 口径冲突 / 文档漂移 / 工具链陷阱等；无发现显式声明「本轮无发现」），逐条汇入 `known-risks.md` 的 **F 行台账**（8 列：id/finding/source/severity/evidence/decision/rationale/status），由 `scripts/check_findings_triage.sh` 机械校验：裁决 `fix` ⟹ 状态结清、`defer`/`wontfix` ⟹ 给裁决依据（口径 SSOT = `.trae/governance/gates.json → findings_triage`）。**不得留自由文本、不得漏判是否要解决**。
+4. 自我加强：若某 Agent 反复出同类错 → 直接迭代其 `.trae/agents/*.md` 或 `.trae/skills/*/SKILL.md` 定义。
+5. 度量：`知识库命中率 = 复用旧教训次数 / 总任务次数`，目标单调上升；`findings_triage_coverage`（已裁决 F 行数 / F 行总数）纳入快照防劣化。
 
 ## 审批门禁与安全约束（必须遵守）
 

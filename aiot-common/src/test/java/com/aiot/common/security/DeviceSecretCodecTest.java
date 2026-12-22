@@ -65,6 +65,20 @@ class DeviceSecretCodecTest {
     }
 
     @Test
+    void constructor_shouldFailFastWhenKeyMissingAndSecretRequired() {
+        // Implements [BO-8]：默认 secretRequired=true，密钥缺失即拒绝降级明文落库
+        assertThrows(IllegalStateException.class, () -> new DeviceSecretCodec("", true));
+    }
+
+    @Test
+    void constructor_shouldDegradeToPlainTextWhenKeyMissingAndSecretNotRequired() {
+        DeviceSecretCodec codec = new DeviceSecretCodec("", false);
+
+        assertFalse(codec.isProtectionEnabled());
+        assertEquals(PLAIN, codec.protect(PLAIN));
+    }
+
+    @Test
     void fingerprint_shouldBeStableSha256Hex() {
         DeviceSecretCodec codec = new DeviceSecretCodec(STRONG_KEY);
 

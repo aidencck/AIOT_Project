@@ -18,6 +18,8 @@
 #   C4 EVIDENCE    closed ⟹ evidence ≥1 且全部可达；任意列出的 evidence 均须可达
 #   C5 MATRIX      matrix_key 存在 ⟹ 状态与 closed 一致（current ⟺ closed=true）
 #   C6 COVERAGE    PROJECT_STATUS 中所有已勾选任务必须被 ≥1 能力覆盖（无静默完成）
+#   C7 MUST_HAVE_OPEN  must_have=true 且 closed=false ⟹ 交付必备能力开环 → DRIFT（拒入，
+#                  报错含能力名 + why_open 摘要 + 从 user-task-register 反查的锚定任务 id）
 #
 # 度量：capability_closure_rate = closed 且 must_have 的能力数 / must_have 能力总数
 #
@@ -52,7 +54,23 @@ except Exception as e:
 caps = reg.get("capabilities", [])
 drift = []          # (dim, message)
 dims = {d: [] for d in ("SCHEMA", "TASK_ANCHOR", "TASK_REF", "CLOSURE",
-                        "EVIDENCE", "MATRIX", "COVERAGE")}
+                        "EVIDENCE", "MATRIX", "COVERAGE", "MUST_HAVE_OPEN")}
+
+# ---------- user-task-register 反查表（capability id -> [task ids]，文件不存在则跳过） ----------
+task_lookup = {}
+ut_rel = (cfg.get("user_task_register")
+          or (gates.get("user_task_closure") or {}).get("register")
+          or ".trae/governance/user-task-register.json")
+ut_path = root / ut_rel
+if ut_path.exists():
+    try:
+        ut = json.loads(ut_path.read_text(encoding="utf-8"))
+        for t in ut.get("tasks", []):
+            c = t.get("capability", "")
+            if c:
+                task_lookup.setdefault(c, []).append(t.get("id", "?"))
+    except Exception:
+        task_lookup = {}
 
 # ---------- 解析 PROJECT_STATUS 任务勾选 ----------
 status_file = root / cfg.get("status_file", "docs/PROJECT_STATUS.md")
@@ -168,6 +186,15 @@ for c in caps:
                 problems.append(("MATRIX",
                                  f"{cid}: matrix『{mk}』状态={st} 与 closed={closed} 不一致"
                                  f"（{current_token} ⟺ closed=true）"))
+
+    # C7 MUST_HAVE_OPEN（must_have 开环 → 交付门禁拒入）
+    if must_have and not closed:
+        why = (c.get("why_open") or "").strip()
+        why_s = (why[:80] + "…") if len(why) > 80 else (why or "未给出")
+        anchored = task_lookup.get(cid, [])
+        anchor_s = ("锚定用户任务 " + "/".join(anchored)) if anchored else "无用户任务锚定"
+        problems.append(("MUST_HAVE_OPEN",
+                         f"{cid}: must_have=true 但 closed=false → 交付必备能力开环（why_open：{why_s}；{anchor_s}）"))
 
     for dim, msg in problems:
         dims[dim].append(msg)

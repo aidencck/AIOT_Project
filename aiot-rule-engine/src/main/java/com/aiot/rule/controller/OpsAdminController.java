@@ -1,8 +1,12 @@
 package com.aiot.rule.controller;
 
 import com.aiot.common.api.Result;
+import com.aiot.common.api.ResultCode;
 import com.aiot.common.dto.ai.AiPersistenceHistoryDetailResp;
 import com.aiot.common.dto.ai.AiPersistenceAdminQueryResp;
+import com.aiot.common.exception.BusinessException;
+import com.aiot.common.security.RequestUserContext;
+import com.aiot.common.security.RequirePlatformRole;
 import com.aiot.rule.dto.AiEvalReportResponse;
 import com.aiot.rule.dto.AiControlPlaneDrainRequest;
 import com.aiot.rule.dto.AiControlPlaneDrainResponse;
@@ -22,7 +26,9 @@ import com.aiot.rule.service.AiPersistenceStatusService;
 import com.aiot.rule.service.OpsClosureService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import com.aiot.common.config.OpenApiConfig;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -43,6 +49,7 @@ import java.util.List;
 @RequestMapping("/api/v1/admin")
 @Validated
 @Tag(name = "运维管理", description = "告警、工单、审计及 AI 持久化运维接口")
+@SecurityRequirement(name = OpenApiConfig.SECURITY_SCHEME_NAME)
 public class OpsAdminController {
 
     private final OpsClosureService opsClosureService;
@@ -81,20 +88,20 @@ public class OpsAdminController {
     @Operation(summary = "确认告警", description = "对指定告警进行确认处理")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/alarms/{alarmId}/ack")
-    public Void acknowledgeAlarm(@PathVariable @NotBlank(message = "alarmId 不能为空") @Parameter(description = "告警ID") String alarmId,
-                                 @RequestParam @NotBlank(message = "operator 不能为空") @Parameter(description = "操作人") String operator) {
-        opsClosureService.acknowledgeAlarm(alarmId, operator);
+    public Void acknowledgeAlarm(@PathVariable @NotBlank(message = "alarmId 不能为空") @Parameter(description = "告警ID") String alarmId) {
+        opsClosureService.acknowledgeAlarm(alarmId, currentOperator());
         return null;
     }
 
     @Operation(summary = "解决告警", description = "对指定告警进行解决处理")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/alarms/{alarmId}/resolve")
-    public Void resolveAlarm(@PathVariable @NotBlank(message = "alarmId 不能为空") @Parameter(description = "告警ID") String alarmId,
-                             @RequestParam @NotBlank(message = "operator 不能为空") @Parameter(description = "操作人") String operator) {
-        opsClosureService.resolveAlarm(alarmId, operator);
+    public Void resolveAlarm(@PathVariable @NotBlank(message = "alarmId 不能为空") @Parameter(description = "告警ID") String alarmId) {
+        opsClosureService.resolveAlarm(alarmId, currentOperator());
         return null;
     }
 
@@ -115,26 +122,29 @@ public class OpsAdminController {
     @Operation(summary = "认领工单", description = "将指定工单分配给处理人")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/work-orders/{workOrderId}/claim")
-    public Void claimWorkOrder(@PathVariable @NotBlank(message = "workOrderId 不能为空") @Parameter(description = "工单ID") String workOrderId,
-                               @RequestParam @NotBlank(message = "assignee 不能为空") @Parameter(description = "处理人") String assignee) {
-        opsClosureService.claimWorkOrder(workOrderId, assignee);
+    public Void claimWorkOrder(@PathVariable @NotBlank(message = "workOrderId 不能为空") @Parameter(description = "工单ID") String workOrderId) {
+        opsClosureService.claimWorkOrder(workOrderId, currentOperator());
         return null;
     }
 
     @Operation(summary = "解决工单", description = "对指定工单提交处理结果")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/work-orders/{workOrderId}/resolve")
     public Void resolveWorkOrder(@PathVariable @NotBlank(message = "workOrderId 不能为空") @Parameter(description = "工单ID") String workOrderId,
                                  @Valid @RequestBody WorkOrderResolveRequest request) {
-        opsClosureService.resolveWorkOrder(workOrderId, request.getOperator(), request.getResult());
+        // Implements [BO-5]：operator 取自网关透传身份，忽略请求体中的 operator，防伪造
+        opsClosureService.resolveWorkOrder(workOrderId, currentOperator(), request.getResult());
         return null;
     }
 
     @Operation(summary = "检查工单SLA", description = "检查并标记超出SLA的工单")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/work-orders/sla/check")
     public Integer checkWorkOrderSla() {
         return opsClosureService.checkAndMarkSlaBreached();
@@ -194,9 +204,22 @@ public class OpsAdminController {
     @Operation(summary = "AI控制面排空", description = "执行AI控制面Redis排空操作")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/ai/persistence/control-plane/drain")
     public AiControlPlaneDrainResponse drainAiControlPlane(@Valid @RequestBody AiControlPlaneDrainRequest request) {
         return aiControlPlaneDrainService.drain(request);
+    }
+
+    /**
+     * Implements [BO-5]：操作人取自网关透传身份（{@link RequestUserContext}），避免客户端伪造 operator。
+     * 缺失身份即 fail-closed 抛 UNAUTHORIZED。
+     */
+    private String currentOperator() {
+        RequestUserContext.UserInfo user = RequestUserContext.get();
+        if (user == null || !org.springframework.util.StringUtils.hasText(user.getUserId())) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "缺少用户身份上下文");
+        }
+        return user.getUserId();
     }
 
     private String resolveDeviceIdentity(String deviceIdentity, String legacyDeviceId) {
