@@ -14,6 +14,7 @@ depends_on:
 > 定位：把「.trae/agents 全维度合规审查」发现的根因固化为**可执行、可门禁、可回滚**的任务清单，逐项落地并机械核验。
 > 口径：每条含「目标 / 动作 / 交付物 / 硬门禁(DoD) / owner / 状态 / 回滚」。**禁止只描述不卡结果。**
 > 北极星：`agent_spec_coverage = 1.0` 且 `gate_first_coverage = 1.0` 且 8 项基线门禁全绿。
+> **状态：已收敛（2026-12-22）** — T1~T8 **全部闭环**，验收结论已并入 `aiot-ai-coding-wbs.md` §6/§8；本文件仅保留**变更留痕**，不再独立维护状态。
 
 ## 0. 判据与基线
 
@@ -22,7 +23,7 @@ depends_on:
 | 差距来源 | `.trae/agents/*.md` 8 个 Agent 定义实测（frontmatter 契约 / tools 授权 / 注册表一致性 / 描述语言） |
 | 三大根因 | ① **规格漂移**：description 英文与项目中文规范脱节、缺「触发」契约词；② **过度授权**：只读 Agent 声明空间无上界、读写未分离；③ **注册表漂移**：脚本硬编码 `REQUIRED_AGENTS` 与文件系统实际集合可能不相等 |
 | 现状底座 | 8 Agent（6 只读分析 + 1 原型设计 + 1 编排脑）+ 9 Skill + G0–G7 门禁 + `gates.json` SSOT |
-| 治理维度 | `governance_landing_ratio = mechanized/declared`：本轮由 `9/11≈0.818` 升至 `11/13≈0.846`（新增 `agent_frontmatter_contract`、`agent_tools_bound`） |
+| 治理维度 | `governance_landing_ratio = mechanized/declared`：本轮新增 `agent_frontmatter_contract`、`agent_tools_bound` 两维。**实测值唯一来源 = `.trae/status_snapshot.json`，禁手写复述** |
 | 硬门禁 SSOT | `.trae/governance/gates.json`（`agent_spec` 段 + `governance_dimensions` 段）；脚本禁止内重复硬编码白名单 |
 
 ## 1. 任务清单总表
@@ -58,7 +59,7 @@ depends_on:
 ### T3 SSOT 注册（机器形态）
 - **目标**：消灭「脚本内硬编码白名单」，阈值/允许集单源。
 - **动作**：`gates.json` 新增 `agent_spec` 段（`dir` / `required_agents`8 / `read_only_agents`6 / `read_only_tools`6 / `allowed_tools`19 / `metric_field` / `gate_script` / `ci_job`）；`governance_dimensions.dimensions[]` 追加 `agent_frontmatter_contract`、`agent_tools_bound`（均 declared+mechanized=true，带 `negative_test`）。
-- **硬门禁**：脚本零硬编码白名单；`(11/13)` 机械化率可重算；两维度 `negative_test` 可手动复现 rc=1。
+- **硬门禁**：脚本零硬编码白名单；机械化率可重算（值以 `.trae/status_snapshot.json` 为准）；两维度 `negative_test` 可手动复现 rc=1。
 - **回滚**：`gates.json` revert。
 
 ### T1 Agent 定义模板 `.trae/templates/AGENT_TEMPLATE.md`

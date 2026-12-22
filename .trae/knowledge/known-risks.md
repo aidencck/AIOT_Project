@@ -62,12 +62,15 @@
 | # | 风险 | 证据 | 止损动作 | 状态 |
 |---|---|---|---|---|
 | G1 | 共享工作区存在**并发写**（违反 `.cursorrules` §9 / AGENTS.md §7「多任务并行须独立 git worktree」），导致门禁结果与文件内容抖动 | ① 同一 `gates.json` 两次读取间 `struct_debt.negative_test.cmd` 由 `check_gate_selftest.sh struct_debt` 变为 `vibe_metrics.sh --assert`；② `check_gate_selftest.sh` 的 `IMPLEMENTED` 已含 `rule_mirror` 但 `run_dim` 无对应 case（**半应用写入**）；③ 工作区含非本任务来源的 M 文件：`aiot-device-service/DeviceServiceImpl.java`、`aiot-rule-engine/RuleLifecycleService.java`、`aiot-common/DeviceEventType.java`、`aiot-shadow-service/DeviceEventSubscriber.java` | 本任务收敛后统一以独立 `git worktree` 隔离；写前记录 mtime 快照、写后校验；门禁结论须**连跑两次一致**方采信 | 观察 |
+| G2 | 治理资产**冗余熵增**：① 同一治理指标（`governance_landing_ratio` / `capability_closure_rate` 等）在多份文档**手写复述**，随轮次漂移（如 `11/13≈0.846` 与实测 13/15 不一致）；② 三份并行治理清单（WBS / OP / T）碎片化，无唯一入口；③ 未跟踪游离资产散落根目录（研究稿 / 残留图片） | 本轮实测：口径冗余 7 处（agent-spec 2 / PRODUCT_STRENGTH 3 / WBS 2）；游离文件 3 项（`VIBECODING_STATE_OF_ART_2026.md`、`wiki-auth-qr.png`、`docs/prototypes/`） | 口径单源：文档数值一律指向 `.trae/status_snapshot.json`（禁手写复述）；计划清单收敛至 WBS §6/§8 唯一台账（OP/T 仅留痕）；游离资产归档 `.trae/documents/` 并登记 `sources/INDEX.md` | 已收敛（2026-12-22） |
 
 ## 教训（Lessons Learned）
 1. 小模型在上下文证据不足时输出收敛到默认安全值 → 必须在数据面解决，而非调 prompt。
 2. Redis Stream 积压会使 AI 诊断时效性失效 → 消费者积压必须进监控。
 3. 数据库变更只走 `aiot-db-migrator` 的 Flyway 脚本，禁止手改。
 4. AI 诊断结果必须过 `AiSchemaValidator` 归一化，否则枚举漂移污染案例库。
+5. 治理指标**禁止多处手写复述**：同一数字在多文档各写一份 = 冗余即熵，随轮次必漂移（实证：`11/13≈0.846` 与实测 13/15 不一致）→ 唯一实测源 = `.trae/status_snapshot.json`，文档只留「时间点证据」+ SSOT 指针。
+6. 产品维度必须**三层接入**才被 LLM 感知：规则层（`.cursorrules`/`AGENTS.md` 自动进上下文=强前馈）+ 决策层（任务卡必填「产品能力映射」=弱约束）+ 拦截层（pre-commit/CI 门禁=真罚）；只补拦截层则 LLM 思维链不感知产品变量。
 
 ## 回写规则
 - 每轮复盘/事故后更新本文件状态列。

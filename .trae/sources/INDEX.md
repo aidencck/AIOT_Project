@@ -54,6 +54,9 @@
 | 产品 Agent Skill | `.trae/skills/product-agent/SKILL.md` | 需求→PRD→闭环矩阵 | 需求方法论变更 |
 | 产品原型 Skill | `.trae/skills/product-prototype/SKILL.md` | 需求→线框/高保真/可交互原型→分享链接 | 原型方法论变更 |
 | 项目文档 Agent Skill | `.trae/skills/project-doc-agent/SKILL.md` | 文档分层(L0–L4)/工程规范/Wiki 同步 | 文档体系变更 |
+| 治理任务台账（唯一入口） | `.trae/documents/aiot-ai-coding-wbs.md` | 治理任务**合并验收台账**（W0–W9 批次 + D1–D8 结构缺口 + OP/T 子清单收敛；§6 验收总表 / §8 变更记录） | 治理任务/门禁变更 |
+| 治理子清单（已收敛留痕） | `.trae/documents/aiot-vibe-best-practices-tasklist.md`、`.trae/documents/aiot-agent-spec-remediation-tasklist.md` | OP-1~OP-11 / T1~T8 **变更留痕**（结论已并入 WBS §6/§8，不再独立维护状态） | 子清单变更 |
+| Vibe Coding 业界研究（归档素材） | `.trae/documents/aiot-vibecoding-state-of-art-2026.md` | 2026 Vibe Coding 现状/最佳实践调研（归档，非治理根） | 调研更新 |
 
 ## 外部来源（优先级 P2）
 

@@ -30,7 +30,7 @@ updated_at: 2026-12-22
 | 维度 | 权重 | 得分(1–5) | 加权 | 依据（可复核） |
 |---|---|---|---|---|
 | 开箱可用度 | 25% | 3.5 | 0.875 | 事务域 4/4 稳定；数据域 3 服务空壳 |
-| 能力闭环度 | 25% | 2.5 | 0.625 | 闭环 1 / 半闭环 2 / 开环 1（§3.2）；已挂机械门禁 `capability_closure_rate`=0.75（§3.3） |
+| 能力闭环度 | 25% | 2.5 | 0.625 | 闭环 1 / 半闭环 2 / 开环 1（§3.2）；已挂机械门禁 `capability_closure_rate`（§3.3；**实测值唯一来源 = `.trae/status_snapshot.json`，禁手写复述**） |
 | 实施成本效率 | 20% | 2.0 | 0.400 | 单节点 18 容器、业务内存上限 ≈9.75 GB（§2.2） |
 | 商业复制力 | 20% | 1.5 | 0.300 | 无多租户/无计量计费，复制成本=全量再部署 |
 | 交付可信度 | 10% | 2.0 | 0.200 | 主分支 CI 红灯 + D7 文档漂移 |
@@ -130,10 +130,10 @@ updated_at: 2026-12-22
 | CI job `capability-closure-guard` | 产品阻断层（声明↔技术证据不一致即阻断） | `.github/workflows/ci-cd.yml` | — |
 
 **核心不变式**：`closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ capability-matrix 状态=current`。
-**度量**：`capability_closure_rate = closed 且 must_have 能力数 / must_have 总数` = **0.75（3/4）**。
+**度量**：`capability_closure_rate = closed 且 must_have 能力数 / must_have 总数`（**实测值唯一来源 = `.trae/status_snapshot.json`**，禁手写复述）。
 **唯一缺口**：`command-control-loop`（指令下发闭环）——任务 4.1 勾选但 4.2/4.3 未完成 → 已如实登记为 `partial`，**禁止按「已交付」计**（与 §3.1 缺口 D1、§4.1 P0 项一致）。
 **否证有效性**：注入「取消勾选任务 1.1」→ 门禁 RC=1（元门禁实跑验证，非纸面）。
-**治理落地度**：`governance_landing_ratio` 由 0.8571（12/14）升为 **0.8667（13/15）**（新增维度 `capability_closure` 已机械化且有否证动作）。
+**治理落地度**：本轮新增维度 `capability_closure`（已机械化且有否证动作）→ `governance_landing_ratio` 相应上升；**实测值唯一来源 = `.trae/status_snapshot.json`，禁手写复述**。
 
 ---
 

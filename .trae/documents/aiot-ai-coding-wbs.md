@@ -14,6 +14,7 @@ depends_on:
 
 > 本 WBS 覆盖两件事：**① 优化 AI coding 治理体系（`.trae` 层）** 使修复可被执行且不回退；**② 落地结构完整性评审（上一轮 D1–D8）**。
 > 每条任务标注 `前置依赖 / 耦合点 / 冲突预警 / 硬门禁 / 回滚`，拓扑顺序固定，禁止跳批执行。
+> **治理任务台账唯一入口**：本文件是治理任务（W0–W9 批次 + D1–D8 结构缺口 + OP/T 子清单）的**合并验收台账**——子清单 `aiot-vibe-best-practices-tasklist.md`(OP-1~OP-11) 与 `aiot-agent-spec-remediation-tasklist.md`(T1~T8) 已全部收敛至此（§6 验收总表 + §8 变更记录），子清单仅保留**变更留痕**，不再作为独立事实源。
 
 **目录**
 
@@ -303,7 +304,7 @@ flowchart TD
 
 ## 6. 验收总表
 
-> **落地状态列**为实测（`2026-12-22`，全量治理门禁 10/10 脚本绿 = 9 治理门禁 + 前端门禁）：✅=交付物存在且门禁实跑通过；⚠️=部分（脚本/承载在，判据未归零）；❌=MISSING/未启动。
+> **落地状态列**为实测（`2026-12-22`，全量治理门禁脚本全绿；**门禁清单与计数 SSOT = `AGENTS.md §9` / `.trae/governance/gates.json`，禁手写复述**）：✅=交付物存在且门禁实跑通过；⚠️=部分（脚本/承载在，判据未归零）；❌=MISSING/未启动。
 > **治理度量实测值唯一来源 = [status_snapshot.json](file:///Users/aiden/Projects/AIOT-java/.trae/status_snapshot.json)**（由 `gen_status_snapshot.sh` 生成，端侧禁手写复述）；本文档只记录**时间点证据**，当前值以快照为准。落地计数见下表（✅ 项：DRIFT_GATE / SERVICE_TABLE / SERVICE_RESPONSIBILITY / RULE_MIRROR / RISK_REGISTER / ADR_REQUIRED / GATE_FIRST / META_GATE）。
 
 | 门禁 | 判据 | 归属批次 | 落地状态（实测） |
@@ -312,7 +313,7 @@ flowchart TD
 | SERVICE_TABLE | architecture-map §1 + README 状态由 `services.json` **重写生成**（禁手改） | W8 建立 | ✅ `gen_topology.py`（AIOT-GEN `service-table`/`readme-status`）+ `gen_topology.py --check`（D1，手改即 RC=1） |
 | SERVICE_RESPONSIBILITY | architecture-map §1 职责列 = `services.json.responsibility`（语义双层） | W6 建立 | ✅ `check_code_doc_drift.sh` D4（文本 + 已登记 `[gap:]` 偏差）+ CI job `doc-code-drift-guard` |
 | RULE_MIRROR | `.cursorrules` 红线锚点在 `docs/*.md` 副本同现 | W7 建立 | ✅ `check_code_doc_drift.sh` D5 + CI job `doc-code-drift-guard` |
-| META_GATE | 声明 `runnable=true` 维度否证通过率 = 100% | 元审计（F1）建立 | ✅ `check_gate_selftest.sh`（5/5 否证实跑通过）+ CI job `doc-code-drift-guard` |
+| META_GATE | 声明 `runnable=true` 维度否证通过率 = 100% | 元审计（F1）建立 | ✅ `check_gate_selftest.sh`（声明 runnable 维度否证实跑通过；计数以脚本输出为准）+ CI job `doc-code-drift-guard` |
 | MERMAID_GATE | DAG 渲染成功 + 边集合一致 + 无环 + 与 §4 批次无冲突 | W0.2 建立 | ⚠️ 仅文档内验证，未落脚本 |
 | ADR_REQUIRED | 边界类 PR ADR 覆盖 = 100% | W0.3 建立，W1 产出 2 份 | ✅ `docs/adr/0000-template.md` + `check_adr_gate.sh`（生效下界 `spec_review.enforce_from`）+ CI job `governance-gate-first` |
 | CONTRACT_LOCK | 边界服务契约测试绿 | W0.4 建立 | ❌ 仅 4 契约（2/8 服务） |
@@ -359,6 +360,8 @@ flowchart TD
 ---
 
 ## 8. 变更记录
+
+> 历史版本行中的数值为**时间点快照**（含已修正的口径误记），仅作变更留痕，**非当前口径**；当前实测值以 `.trae/status_snapshot.json` 为准，禁以本表数值复述现状。
 
 | 日期 | 版本 | 变更 | 触发 |
 |---|---|---|---|
