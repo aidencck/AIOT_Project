@@ -1,3 +1,10 @@
+---
+status: planned
+owner: 架构组
+fact_source: 规划稿（代码未落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # 智能升降桌设备接入系统全域数据全生命周期管理方案
 
 ## 顶层定义

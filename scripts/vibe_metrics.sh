@@ -108,6 +108,9 @@ cur = {
     # 产品维度（结果完整性，与治理过程完整性正交）：能力闭环率（closed must_have / must_have 总数）
     "capability_closure_rate": snap.get("capability_closure_rate")
     if isinstance(snap.get("capability_closure_rate"), (int, float)) else None,
+    # 执行期发现裁决率（发现→裁决→回写 反馈环的闭合度，防劣化观察项）——不阻断
+    "findings_triage_coverage": snap.get("findings_triage_coverage")
+    if isinstance(snap.get("findings_triage_coverage"), (int, float)) else None,
 }
 
 # --- 读取上一条时序（对比基线）---
@@ -153,6 +156,10 @@ if do_assert and prev is not None:
     pcap, ccap = prev.get("capability_closure_rate"), cur.get("capability_closure_rate")
     if isinstance(pcap, (int, float)) and isinstance(ccap, (int, float)) and ccap < float(pcap) - 1e-9:
         observed.append("capability_closure_rate")
+    # 执行期发现裁决率不得下降（反馈环闭合度回退信号）——观察项，不阻断
+    pft, cft = prev.get("findings_triage_coverage"), cur.get("findings_triage_coverage")
+    if isinstance(pft, (int, float)) and isinstance(cft, (int, float)) and cft < float(pft) - 1e-9:
+        observed.append("findings_triage_coverage")
 
 # --- 追加时序 ---
 series.parent.mkdir(parents=True, exist_ok=True)
@@ -178,7 +185,8 @@ else:
     print(f"  p0_pending={cur['p0_pending']} p1_pending={cur['p1_pending']} watch={cur['watch']}")
     print(f"  [阻断集] gate_pass_rate / p0_pending（交付健康口径：劣化即非 0 退出）")
     print(f"  [观察集] struct_debt={cur['struct_debt']} governance_landing_ratio={cur['governance_landing_ratio']} "
-          f"governance_depth_ratio={cur['governance_depth_ratio']} capability_closure_rate={cur['capability_closure_rate']}"
+          f"governance_depth_ratio={cur['governance_depth_ratio']} capability_closure_rate={cur['capability_closure_rate']} "
+          f"findings_triage_coverage={cur['findings_triage_coverage']}"
           f"（治理自指 + 产品健康：仅报告不阻断）")
     print(f"  declared={cur['declared']} adr_count={cur['adr_count']}（F4 分母防稀释：declared↑ 须 adr_count↑）")
     if prev is not None:

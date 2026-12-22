@@ -223,9 +223,6 @@
     "decisions": ["fix", "defer", "wontfix"],
     "no_finding_token": "本轮无发现",
     "path_token_regex": "^[\\w./*-]+\\.(sh|py|java|md|json|ya?ml|xml|sql|ts|vue|js)$",
-    "unicode_anchor_key": "执行期发现台账",
-    "status_lexicon_ref": "risk_register.status_lexicon",
-    "resolved_tokens_ref": "risk_register.resolved_tokens",
     "metric_field": "findings_triage_coverage",
     "gate_script": "scripts/check_findings_triage.sh",
     "ci_job": "trae-memory-baseline"

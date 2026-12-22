@@ -1,8 +1,8 @@
 ---
-status: current
+status: in-progress
 owner: 架构组
-fact_source: 代码（aiot-rule-engine / aiot-common / aiot-device-service / edge / training / aiot-admin-web）
-updated_at: 2026-09-14
+fact_source: 代码（aiot-rule-engine / aiot-common / aiot-device-service / edge / training / aiot-admin-web）+ 规划稿（混合；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
 ---
 
 # AIoT AI 体系架构（全维度方案）

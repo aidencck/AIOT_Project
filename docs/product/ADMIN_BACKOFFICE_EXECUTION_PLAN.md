@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 产研负责人
+fact_source: 代码 + 规划稿（M0 闭环已落，后续可运行化在途；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # 后台管理系统闭环落地执行计划（VP版）
 
 ## 1. Premise（前提）

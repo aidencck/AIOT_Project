@@ -1,3 +1,10 @@
+---
+status: planned
+owner: 架构组
+fact_source: 规划稿（代码未落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # AIOT 数据中台建设蓝图
 
 ## 0. 文档定义

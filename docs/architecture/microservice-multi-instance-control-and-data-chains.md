@@ -1,3 +1,10 @@
+---
+status: superseded
+owner: 架构组
+fact_source: 被同题新版取代（canonical: microservice-multi-instance-control-and-data-chains-v2.md；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # 单微服务多实例：请求与数据库控制链路梳理
 
 ## 1. Premise / Constraints / Boundaries / Endgame

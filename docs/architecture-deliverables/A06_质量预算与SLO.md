@@ -1,8 +1,15 @@
+---
+status: planned
+owner: 架构组
+fact_source: 规划稿（模板待填，代码未落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # A06 质量预算与 SLO
 
 ## 文档元信息
 
-- 文档状态：`in-progress`
+- 文档状态：`planned`
 - 维护人：`<待填写>`
 - 适用范围：核心 API、设备事件链路、发布回滚链路
 

@@ -1,8 +1,15 @@
+---
+status: planned
+owner: 架构组
+fact_source: 规划稿（目标态蓝图，代码未落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # A03 To-Be 蓝图
 
 ## 文档元信息
 
-- 文档状态：`in-progress`
+- 文档状态：`planned`
 - 架构 Owner：`<待填写>`
 - 目标版本：`v1.2.0 ~ v1.3.0`
 

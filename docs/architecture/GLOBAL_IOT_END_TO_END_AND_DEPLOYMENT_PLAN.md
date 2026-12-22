@@ -1,3 +1,10 @@
+---
+status: planned
+owner: 架构组
+fact_source: 规划稿（代码未落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # AIOT 全球用户全链路设计与部署方案（云原生改造项目版）
 
 ## 1. Premise / Constraints / Boundaries / Endgame

@@ -23,6 +23,7 @@ docs/wiki/ai-native-delivery-backlog.md|ai-native-delivery-backlog.md
 docs/wiki/ai-native-m0-blueprint.md|ai-native-m0-blueprint.md
 docs/wiki/ai-native-overview.md|ai-native-overview.md
 docs/wiki/capability-matrix.md|capability-matrix.md
+docs/wiki/planned-capabilities-register.md|planned-capabilities-register.md
 docs/wiki/core-middlewares.md|core-middlewares.md
 docs/wiki/current-architecture.md|current-architecture.md
 docs/wiki/device-status-performance-baseline-v1.0.0.md|device-status-performance-baseline-v1.0.0.md

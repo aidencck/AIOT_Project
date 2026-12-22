@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 架构组
+fact_source: 代码（真实决策见 docs/adr/）+ 规划稿（建议清单，混合；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # A05 ADR 决策集
 
 ## 使用说明

@@ -1,3 +1,10 @@
+---
+status: superseded
+owner: 架构组
+fact_source: 被同题新版取代（canonical: SMART_DESK_DEVICE_ACCESS_DATA_LIFECYCLE.md [待核实]；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # 智能升降桌设备接入系统全域数据全生命周期管理方案（梳理版）
 
 ## 1. 目标与边界

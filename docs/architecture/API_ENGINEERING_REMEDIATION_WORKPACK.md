@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 架构组
+fact_source: 代码 + 规划稿（混合；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # API 工程化整改工作包
 
 > 目标：将当前 API 工程化问题收敛成一个可执行、可验收、可回归的整改包，避免分散修补。

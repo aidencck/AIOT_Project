@@ -1,8 +1,8 @@
 ---
 status: current
 owner: 架构组
-fact_source: 代码 + docker-compose.yml + pom.xml
-updated_at: 2026-09-09
+fact_source: 代码 + docker-compose.yml + pom.xml + aiot-db-migrator/db/migration
+updated_at: 2026-12-23
 ---
 
 # 当前架构（current）
@@ -58,14 +58,18 @@ EMQX 回调 `/api/v1/emqx/webhook`，服务端验签并写入事件流，消费�
 
 - 统一返回契约：API 与网关异常路径统一为 `Result{code,message,data}`
 - 内部接口治理：`/api/v1/internal/**` 走内部令牌校验，减少越权访问风险
-- 事件可靠性：Redis Stream 消费链路已具备 `ACK + pending 回收 + DLQ`
+- 事件可靠性：Redis Stream 消费链路已具备 `ACK + pending 回收 + DLQ`；遥测走独立流 `aiot:stream:telemetry`
+- 多租户隔离：`tenant` 表 + 全表 `tenant_id` + JWT `tenant_id` claim + 网关 `X-Tenant-Id` 透传 + `TenantLineInnerInterceptor` SQL 层强制（ADR-0004）
+- 数据治理：Ops 域 MySQL 持久化（SSOT=MySQL，Redis 为镜像/回退，ADR-0013）；核心实体审计列 `create_by/update_by`；AI 5 表逻辑删除；关键枚举 CHECK 约束
+- 通知闭环：规则命中经通知中心下发企业微信通道（`WeComRobotNotificationChannel`，带重试）
 - 发布治理：CI/CD 已支持增量构建部署，并补齐单服务回滚工作流与脚本
 
 ## 状态边界
 
 - `current`：网关、认证、设备、家庭主流程可运行；Rule/Shadow 事件消费链路可运行；统一响应与异常链路可用
 - `in-progress`：`rule-engine`、`shadow-service`、`mqtt-adapter`、`data-parser` 仍处于“可运行但能力未完全产品化”阶段
-- `planned`：Flink/Kafka/TSDB/AI 推理为目标态能力，当前不视为完整落地
+- `边界待裁决`：设备影子**状态机当前实落 `aiot-device-service`**，`shadow-service` 主要承担影子事件消费；归属边界（结构债 D3）待裁决
+- `planned`：Flink/Kafka/TSDB/AI 推理为目标态能力，当前不视为完整落地（登记见 [`planned-capabilities-register.md`](planned-capabilities-register.md)）
 
 ## 事实来源
 

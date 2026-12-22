@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 架构组
+fact_source: 代码 + 规划稿（多实例治理基线，部分落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # 单微服务多实例：请求与数据库控制链路梳理 V2（可执行交付版）
 
 ## 1. Premise / Constraints / Boundaries / Endgame

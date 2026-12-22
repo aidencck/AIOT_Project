@@ -1,8 +1,8 @@
 ---
-status: current
+status: planned
 owner: 产研负责人
-fact_source: README.md + 产品定义
-updated_at: 2026-09-09
+fact_source: 规划稿（联邦 SSO/DID 未落地；现状 JWT 单域账号；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
 ---
 
 # AIoT平台用户账号系统产品规划文档

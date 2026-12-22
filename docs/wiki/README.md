@@ -1,8 +1,8 @@
 ---
 status: current
 owner: 架构组
-fact_source: docs/ + 专项文档
-updated_at: 2026-09-09
+fact_source: 代码 + docs/ + 专项文档
+updated_at: 2026-12-23
 ---
 
 # AIOT-java Wiki（本地）
@@ -10,14 +10,19 @@ updated_at: 2026-09-09
 本目录用于维护与代码现状同步的 Wiki 文档，作为主仓库 `README.md` 的延伸说明。  
 核心目标是区分“当前已实现能力”和“目标态规划能力”，减少文档与代码漂移。
 
-## 当前状态快照（2026-04）
+## 当前状态快照（2026-12）
 
-- 架构基线：Maven 多模块微服务，当前主运行面为 `Gateway + Auth + Device + Home`
+- 架构基线：Maven 多模块微服务，主运行面为 `Gateway + Auth + Device + Home`（`stable`）；`Rule / Shadow / MQTT Adapter / Data Parser` 为 `evolving`（可运行、能力待产品化）
 - 中间件基座：`MySQL + Redis + Nacos + EMQX`（Docker Compose 单节点）
 - 统一返回：API 统一为 `Result{code,message,data}`，网关鉴权失败也返回统一 JSON
-- 事件可靠性：设备事件流已落地 `Redis Stream + Consumer Group + ACK + pending 回收 + DLQ`
+- 事件可靠性：设备事件流已落地 `Redis Stream + Consumer Group + ACK + pending 回收 + DLQ`；遥测独立流 `aiot:stream:telemetry`
+- 多租户：`tenant` 表 + 全表 `tenant_id` + JWT `tenant_id` claim + `TenantLineInnerInterceptor` 强制（ADR-0004）
+- 指令闭环：`desired→downlink→ack→影子收敛` 全链路已闭合
+- 通知：规则命中经通知中心下发企业微信通道
 - 发布治理：已补齐单服务发布/回滚/健康验证脚本与回滚工作流，仍需持续演练留档
 - 可观测性：服务侧已接入 Actuator + Micrometer + Prometheus 导出，部署层告警体系待补齐
+
+> 已落地能力以 [`capability-matrix.md`](capability-matrix.md) 为唯一登记；未落地（规划）能力以 [`planned-capabilities-register.md`](planned-capabilities-register.md) 为唯一登记。
 
 ## 统一路线图总览（2026Q3）
 
@@ -71,6 +76,11 @@ updated_at: 2026-09-09
 - 环境与配置：[`environment-and-config.md`](environment-and-config.md)
 - 测试与排障：[`testing-and-troubleshooting.md`](testing-and-troubleshooting.md)
 - 监控与告警现状：[`monitoring-and-alerting-status.md`](monitoring-and-alerting-status.md)
+
+### L2/L3 规划登记（未落地内容单一入口）
+
+- 未落地能力登记册：[`planned-capabilities-register.md`](planned-capabilities-register.md)
+  - 说明：收敛 `docs/architecture/`、`docs/product/`、`docs/architecture-deliverables/` 中的目标态（未落地）能力；与能力矩阵互补。
 
 ### L3 AI-native 与版本路线（执行主入口）
 

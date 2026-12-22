@@ -74,6 +74,7 @@
 | F5 | **ADR 文档漂移**：`ADR-0013` 决策 D1 写「改 MyBatis-Plus 软删」而实为「MySQL 持久化 SSOT」，D2 写「无上下文写 `system`」而实为「保持 NULL」 | spec-reviewer | P2 | `docs/adr/0013-ops-persistence-and-operator-audit.md` | fix | 按代码事实修订 D1/D2 表述（文档向 code 收敛），避免后续按旧 ADR 反向实现 | 已修复（2026-12-23） |
 | F6 | **`mvn -am` 触发 surefire「无匹配测试」陷阱**：并行构建时被 `-am` 带起的模块若无匹配测试会直接失败，需 `-Dsurefire.failIfNoSpecifiedTests=false` | general_purpose_task | P2 | `pom.xml` | defer | 仅在本地 `-am` 并行构建时影响测试模块选择，不阻断 CI（CI 按模块显式指定套件）；到期 2027-03-31 复评是否收紧 surefire 配置 | 观察 |
 | F7 | **根入口索引漂移**：`AGENTS.md` §5.4 治理根图计数过时（标 `14` 门禁、实为 21；标 `否证 6/6`、实为 11/11），§9 门禁自检清单漏登记新门禁 `check_findings_triage.sh`（本任务 ft-verify 执行期实测发现） | vibe-ops-master | P2 | `AGENTS.md` | fix | 根图/自检索引向实测收敛：§5.4 计数改 21（=`ls scripts/check_*.sh` 实测）/ 否证 11/11（=`gates.json` runnable 维）；§9 以 `&&` 折叠并入 `check_findings_triage.sh`，守 `AGENTS.md ≤ 200 行` 硬上限（净 0 行） | 已修复（2026-12-23） |
+| F8 | **`vibe_metrics.sh` 观察集指标未同步人读打印块**：执行 FR-9（度量防劣化接线）时发现机读 JSON 已含 `findings_triage_coverage`，但人读摘要 `[观察集]` 行未列出该指标，运维可见性缺口 | general_purpose_task | P2 | `scripts/vibe_metrics.sh` | fix | 观察集打印行补 `findings_triage_coverage={cur['findings_triage_coverage']}`，与机读输出一致；防劣化判定逻辑不变（仍仅入 observed、不入 degraded） | 已修复（2026-12-23） |
 
 
 ## 教训（Lessons Learned）

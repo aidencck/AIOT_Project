@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 架构组
+fact_source: 代码 + 规划稿（Ops 已持久化，产品面未成型；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # AIOT 运维控制中枢产品化架构
 
 ## Premise / Constraints / Boundaries / Endgame

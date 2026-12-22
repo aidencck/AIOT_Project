@@ -1,3 +1,10 @@
+---
+status: current
+owner: 架构组
+fact_source: 代码（As-Is 现状图册）
+updated_at: 2026-12-23
+---
+
 # A02 As-Is 图册
 
 ## 文档元信息

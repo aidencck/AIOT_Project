@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 架构组
+fact_source: 代码 + 规划稿（混合；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # AIoT AI 工程化与应用最小闭环落地方案
 
 ## Premise / Constraints / Boundaries / Endgame

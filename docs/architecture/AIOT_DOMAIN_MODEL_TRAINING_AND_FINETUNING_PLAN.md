@@ -1,3 +1,10 @@
+---
+status: planned
+owner: 架构组
+fact_source: 规划稿（代码未落地；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # AIoT 领域模型训练与微调落地方案
 
 ## Premise / Constraints / Boundaries / Endgame

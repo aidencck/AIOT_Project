@@ -30,9 +30,11 @@
 |---|---|---|---|
 | 仓库根 `README.md` | L0 | 否 | 项目战略 + 快速开始，主仓库唯一入口 |
 | `docs/wiki/` | L0–L3 | 是（manifest 白名单） | Wiki 事实源目录，禁止 `../` 链接 |
-| `docs/architecture/` | L4 | 否 | 架构专项设计，repo 侧（含代码导航学习手册） |
-| `docs/architecture-deliverables/` | L0/L4 | 否 | A01–A08 架构交付包 |
+| `docs/architecture/` | L4 | 否 | 架构专项设计，repo 侧（含代码导航学习手册、规划稿） |
+| `docs/architecture-deliverables/` | L0/L4 | 否 | A01–A08 架构交付包（A02/A08 已落地，A03/A04/A06 为 planned） |
+| `docs/adr/` | L4 | 否 | 架构决策记录（ADR），边界类变更留痕（`check_adr_gate.sh` 守护） |
 | `docs/product/` | L1/L3 | 是（部分） | 产品路线 / 迭代计划，部分 wiki-bound |
+| `docs/prototypes/` | L1/L2 | 否 | 可交互原型（HTML/JSX/CSS），非事实源 |
 | `docs/`（根） | L4 | 是（部分） | 架构设计、数据库、DDD、选型、规范等历史专项 |
 | `docs/runbooks/` | 横切 | 否 | 运行手册 |
 | `docs/tasks/` `docs/templates/` `docs/sprints/` | 横切 | 否 | 任务 / 模板 / 复盘 |
@@ -41,7 +43,8 @@
 ## 3. 事实源与漂移治理
 
 - **事实源优先级**：代码 / `docker-compose.yml` / `pom.xml` / GitHub Workflow / 运行脚本 > 文档。漂移以代码为准。
-- **状态标签**：`current`（已落地）、`in-progress`（开发中）、`planned`（规划中）。
+- **状态标签**（frontmatter `status`）：`current`（已落地）、`in-progress`（部分落地 / 开发中）、`planned`（规划中、代码未落地）、`superseded`（被同题新版取代）、`archived`（归档）、`review-pending`（评审中）。
+- **未落地内容单一入口**：所有 `planned`/`in-progress` 规划稿须登记于 [`docs/wiki/planned-capabilities-register.md`](wiki/planned-capabilities-register.md)；已落地能力登记于 [`docs/wiki/capability-matrix.md`](wiki/capability-matrix.md)；两者互补互斥。
 - **链接规则**：wiki-bound 文档禁止 `../` 父级相对链接；引用非 wiki 内容（代码 / 脚本 / 未同步文档）一律用绝对 URL `https://github.com/aidencck/AIOT_Project/blob/main/<path>`。
 - **事实校验**：每篇 wiki 页面须通过 `docs/wiki/wiki-fact-verification-checklist.md`。
 
@@ -98,6 +101,7 @@
 
 - 项目主页：根目录 [`README.md`](../README.md)
 - 路线总入口：[`docs/wiki/README.md`](wiki/README.md)
+- 能力登记：[`docs/wiki/capability-matrix.md`](wiki/capability-matrix.md)（已落地）/ [`docs/wiki/planned-capabilities-register.md`](wiki/planned-capabilities-register.md)（未落地）
 - 架构链路地图：[`.trae/knowledge/architecture-map.md`](../.trae/knowledge/architecture-map.md)
 - 来源索引：[`.trae/sources/INDEX.md`](../.trae/sources/INDEX.md)
 - 变更记录：根目录 [`CHANGELOG.md`](../CHANGELOG.md)

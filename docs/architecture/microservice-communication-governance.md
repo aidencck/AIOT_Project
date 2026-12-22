@@ -1,3 +1,10 @@
+---
+status: in-progress
+owner: 架构组
+fact_source: 代码 + 规划稿（混合；登记见 docs/wiki/planned-capabilities-register.md）
+updated_at: 2026-12-23
+---
+
 # AIOT-java 微服务通信与治理文档
 
 > 文档性质：基于代码事实的微服务治理现状快照 + 架构债务收敛路线
