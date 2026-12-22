@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Rollback via SSH
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.5
         env:
           SERVICE: ${{ github.event.inputs.service }}
           TARGET_TAG: ${{ github.event.inputs.target_tag }}

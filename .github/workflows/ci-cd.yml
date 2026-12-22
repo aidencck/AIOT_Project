@@ -1379,7 +1379,7 @@ jobs:
 
       # 6. 灰度发布 + 自动回滚最小闭环（Deploy with Canary & Auto Rollback）
       - name: Deploy application with canary and auto rollback
-        uses: appleboy/ssh-action@v1.0.3
+        uses: appleboy/ssh-action@v1.2.5
         env:
           SERVICES: ${{ join(fromJson(needs.detect-changes.outputs.services), ' ') }}
           RELEASE_SHA: ${{ github.sha }}
