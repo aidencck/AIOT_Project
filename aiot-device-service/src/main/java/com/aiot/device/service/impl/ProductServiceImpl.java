@@ -9,6 +9,7 @@ import com.aiot.device.entity.Product;
 import com.aiot.device.repository.ProductRepository;
 import com.aiot.device.service.ProductService;
 import com.aiot.device.support.DeviceModelStandardizer;
+import com.aiot.device.support.ThingModelValidator;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,9 @@ import java.util.stream.Collectors;
 @Service
 public class ProductServiceImpl implements ProductService {
 
+    /** 物模型初始版本号（Implements [AC-1.2]）。 */
+    private static final String INITIAL_THING_MODEL_VERSION = "1.0.0";
+
     @Autowired
     private ProductRepository productRepository;
 
@@ -29,6 +33,9 @@ public class ProductServiceImpl implements ProductService {
 
     @Autowired
     private DeviceModelStandardizer deviceModelStandardizer;
+
+    @Autowired
+    private ThingModelValidator thingModelValidator;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -40,7 +47,11 @@ public class ProductServiceImpl implements ProductService {
         product.setName(req.getName());
         product.setDescription(req.getDescription());
         product.setNodeType(req.getNodeType());
-        product.setThingModelJson(deviceModelStandardizer.standardize(rawDeviceModelJson, productKey, req.getName()));
+        String standardized = deviceModelStandardizer.standardize(rawDeviceModelJson, productKey, req.getName());
+        // Implements [AC-1.2]：物模型强校验通过后才允许落库
+        thingModelValidator.validate(standardized);
+        product.setThingModelJson(standardized);
+        product.setThingModelVersion(INITIAL_THING_MODEL_VERSION);
 
         productRepository.insert(product);
         knowledgeRebuildClient.rebuild(productKey, product.getThingModelJson(), "product-create");
@@ -77,7 +88,10 @@ public class ProductServiceImpl implements ProductService {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "产品不存在");
         }
         String standardized = deviceModelStandardizer.standardize(thingModelJson, product.getProductKey(), product.getName());
+        // Implements [AC-1.2]：物模型强校验 + 版本递增
+        thingModelValidator.validate(standardized);
         product.setThingModelJson(standardized);
+        product.setThingModelVersion(nextThingModelVersion(product.getThingModelVersion()));
         productRepository.updateById(product);
         knowledgeRebuildClient.rebuild(productKey, standardized, "thing-model-update");
     }
@@ -107,7 +121,32 @@ public class ProductServiceImpl implements ProductService {
         resp.setNodeType(product.getNodeType());
         resp.setThingModelJson(standardized);
         resp.setDeviceModelJson(standardized);
+        resp.setThingModelVersion(StringUtils.hasText(product.getThingModelVersion())
+                ? product.getThingModelVersion()
+                : INITIAL_THING_MODEL_VERSION);
         return resp;
+    }
+
+    /**
+     * 物模型版本递增（Implements [AC-1.2]）：按 {@code major.minor.patch} 语义递增 minor，
+     * 无法解析的历史数据回落为 {@code 1.0.0}。
+     */
+    private String nextThingModelVersion(String current) {
+        if (!StringUtils.hasText(current)) {
+            return INITIAL_THING_MODEL_VERSION;
+        }
+        String[] parts = current.split("\\.");
+        if (parts.length != 3) {
+            return INITIAL_THING_MODEL_VERSION;
+        }
+        try {
+            int major = Integer.parseInt(parts[0]);
+            int minor = Integer.parseInt(parts[1]);
+            int patch = Integer.parseInt(parts[2]);
+            return String.format("%d.%d.%d", major, minor + 1, patch);
+        } catch (NumberFormatException ex) {
+            return INITIAL_THING_MODEL_VERSION;
+        }
     }
 
     private String resolveRawDeviceModelJson(String thingModelJson, String deviceModelJson) {

@@ -204,7 +204,7 @@ public class GlobalExceptionHandler {
         return switch (resultCode) {
             case SUCCESS -> HttpStatus.OK;
             case VALIDATE_FAILED, PARAM_MISSING, REQUEST_BODY_INVALID -> HttpStatus.BAD_REQUEST;
-            case SHADOW_VERSION_CONFLICT -> HttpStatus.CONFLICT;
+            case SHADOW_VERSION_CONFLICT, IDEMPOTENT_REPLAY -> HttpStatus.CONFLICT;
             case DEVICE_OFFLINE -> HttpStatus.SERVICE_UNAVAILABLE;
             case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;

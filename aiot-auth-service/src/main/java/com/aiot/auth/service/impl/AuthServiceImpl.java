@@ -10,6 +10,7 @@ import com.aiot.auth.utils.SignUtils;
 import com.aiot.common.config.RedisUtils;
 import com.aiot.common.event.DeviceEvent;
 import com.aiot.common.event.DeviceEventType;
+import com.aiot.common.security.DeviceSecretCodec;
 import com.aiot.common.security.InternalTokenUtils;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -133,6 +134,8 @@ public class AuthServiceImpl implements AuthService {
     @Autowired
     private DeviceCredentialRepository credentialRepository;
     @Autowired
+    private DeviceSecretCodec deviceSecretCodec;
+    @Autowired
     private RedisUtils redisUtils;
     @Autowired
     private AuthMetrics authMetrics;
@@ -193,7 +196,9 @@ public class AuthServiceImpl implements AuthService {
             return false;
         }
 
-        String expectedPassword = SignUtils.signWithHmacSha256(req.getClientid(), credential.getDeviceSecret());
+        // Implements [AC-4.2]：密文落库后签名前还原为明文，保持 HmacSHA256(clientid, deviceSecret) 不变式
+        String deviceSecret = deviceSecretCodec.reveal(credential.getDeviceSecret());
+        String expectedPassword = SignUtils.signWithHmacSha256(req.getClientid(), deviceSecret);
         if (InternalTokenUtils.matches(expectedPassword, password)) {
             log.info("Device [{}] authenticated successfully, resolvedGlobalDeviceId={}, authIdentity={}, deviceSn={}",
                     deviceIdentity,

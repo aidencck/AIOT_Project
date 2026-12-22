@@ -1,5 +1,6 @@
 package com.aiot.rule.config;
 
+import com.aiot.common.concurrent.MdcTaskDecorator;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.task.TaskExecutorBuilder;
 import org.springframework.context.annotation.Bean;
@@ -20,7 +21,7 @@ public class AiLlmExecutorConfig {
 
     @Bean(name = "applicationTaskExecutor")
     public ThreadPoolTaskExecutor applicationTaskExecutor(TaskExecutorBuilder builder) {
-        return builder.build();
+        return builder.taskDecorator(new MdcTaskDecorator()).build();
     }
 
     /**
@@ -40,6 +41,7 @@ public class AiLlmExecutorConfig {
         executor.setQueueCapacity(queueCapacity);
         executor.setThreadNamePrefix("ai-llm-refine-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(new MdcTaskDecorator());
         executor.initialize();
         return executor;
     }

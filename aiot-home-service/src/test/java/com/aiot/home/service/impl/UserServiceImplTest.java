@@ -53,7 +53,8 @@ class UserServiceImplTest {
         user.setPassword(DigestUtils.md5DigestAsHex(req.getPassword().getBytes(StandardCharsets.UTF_8)));
 
         when(userRepository.selectOne(any(LambdaQueryWrapper.class))).thenReturn(user);
-        when(jwtService.issueUserToken("u-1", "gu-1", req.getPhone())).thenReturn("mock-token");
+        when(userRepository.selectTenantIdByPhone(req.getPhone())).thenReturn("tenant-acme");
+        when(jwtService.issueUserToken("u-1", "gu-1", req.getPhone(), "tenant-acme")).thenReturn("mock-token");
 
         LoginResp resp = userService.login(req);
 
@@ -66,6 +67,31 @@ class UserServiceImplTest {
         verify(userRepository).updateById(captor.capture());
         assertNotNull(captor.getValue().getPassword());
         assertTrue(captor.getValue().getPassword().startsWith("$2"));
+        // Implements [D4/W2.4]：登录签发的 token 必须携带用户所属租户
+        verify(jwtService).issueUserToken("u-1", "gu-1", req.getPhone(), "tenant-acme");
+    }
+
+    @Test
+    void login_shouldFallbackToDefaultTenantWhenTenantMissing() {
+        LoginReq req = new LoginReq();
+        req.setPhone("13800138000");
+        req.setPassword("123456");
+
+        User user = new User();
+        user.setId("u-1");
+        user.setGlobalUserId("gu-1");
+        user.setPhone(req.getPhone());
+        user.setPassword(DigestUtils.md5DigestAsHex(req.getPassword().getBytes(StandardCharsets.UTF_8)));
+
+        when(userRepository.selectOne(any(LambdaQueryWrapper.class))).thenReturn(user);
+        when(userRepository.selectTenantIdByPhone(req.getPhone())).thenReturn(null);
+        when(jwtService.issueUserToken("u-1", "gu-1", req.getPhone(), "platform")).thenReturn("mock-token");
+
+        LoginResp resp = userService.login(req);
+
+        assertEquals("mock-token", resp.getToken());
+        // Implements [D4/W2.4]：用户无租户记录时回落默认租户 platform（与 TenantContext.DEFAULT_TENANT 对齐）
+        verify(jwtService).issueUserToken("u-1", "gu-1", req.getPhone(), "platform");
     }
 
     @Test

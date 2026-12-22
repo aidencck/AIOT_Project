@@ -6,6 +6,8 @@ import com.aiot.device.dto.ProductResp;
 import com.aiot.device.entity.Product;
 import com.aiot.device.repository.ProductRepository;
 import com.aiot.device.support.DeviceModelStandardizer;
+import com.aiot.device.support.ThingModelValidator;
+import com.aiot.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -35,6 +38,8 @@ class ProductServiceImplTest {
         ReflectionTestUtils.setField(productService, "knowledgeRebuildClient", knowledgeRebuildClient);
         ReflectionTestUtils.setField(productService, "deviceModelStandardizer",
                 new DeviceModelStandardizer(new ObjectMapper()));
+        ReflectionTestUtils.setField(productService, "thingModelValidator",
+                new ThingModelValidator(new ObjectMapper()));
     }
 
     @Test
@@ -77,6 +82,7 @@ class ProductServiceImplTest {
 
         assertEquals(resp.getThingModelJson(), resp.getDeviceModelJson());
         assertEquals("pk-1", resp.getDeviceModelKey());
+        assertEquals("1.0.0", resp.getThingModelVersion());
         assertTrue(resp.getThingModelJson().contains("\"schema\":\"aiot.device-model/v1\""));
         assertTrue(resp.getThingModelJson().contains("\"identifier\":\"pk-1\""));
     }
@@ -94,5 +100,63 @@ class ProductServiceImplTest {
 
         assertEquals("ICE_MAKER_PRO", productKey);
         verify(productRepository).insert(any(Product.class));
+    }
+
+    @Test
+    void createProduct_shouldInitializeThingModelVersion() {
+        ProductReq req = new ProductReq();
+        req.setName("ice-maker");
+        req.setNodeType(1);
+        req.setThingModelJson("{\"properties\":[]}");
+        when(productRepository.selectOne(any())).thenReturn(null);
+
+        productService.createProduct(req);
+
+        ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).insert(captor.capture());
+        assertEquals("1.0.0", captor.getValue().getThingModelVersion());
+    }
+
+    @Test
+    void createProduct_shouldRejectUnsupportedDataType() {
+        ProductReq req = new ProductReq();
+        req.setName("bad-product");
+        req.setNodeType(1);
+        req.setThingModelJson("{\"properties\":[{\"identifier\":\"power\",\"dataType\":{\"type\":\"unknown\"}}]}");
+        when(productRepository.selectOne(any())).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> productService.createProduct(req));
+        assertTrue(ex.getMessage().contains("dataType.type 非法"));
+    }
+
+    @Test
+    void createProduct_shouldRejectDuplicateIdentifier() {
+        ProductReq req = new ProductReq();
+        req.setName("dup-product");
+        req.setNodeType(1);
+        req.setThingModelJson("{\"properties\":[{\"identifier\":\"power\",\"dataType\":{\"type\":\"bool\"}}],"
+                + "\"events\":[{\"identifier\":\"power\"}]}");
+        when(productRepository.selectOne(any())).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> productService.createProduct(req));
+        assertTrue(ex.getMessage().contains("标识符重复"));
+    }
+
+    @Test
+    void updateThingModel_shouldIncrementThingModelVersion() {
+        Product product = new Product();
+        product.setId("p-1");
+        product.setProductKey("pk-1");
+        product.setName("ice-maker");
+        product.setNodeType(1);
+        product.setThingModelJson("{\"properties\":[]}");
+        product.setThingModelVersion("1.0.0");
+        when(productRepository.selectOne(any())).thenReturn(product);
+
+        productService.updateThingModel("pk-1", "{\"properties\":[]}");
+
+        ArgumentCaptor<Product> captor = ArgumentCaptor.forClass(Product.class);
+        verify(productRepository).updateById(captor.capture());
+        assertEquals("1.1.0", captor.getValue().getThingModelVersion());
     }
 }

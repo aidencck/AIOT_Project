@@ -17,8 +17,10 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -170,6 +173,62 @@ class DeviceShadowServiceImplTest {
 
         Map<Object, Object> metaResult = (Map<Object, Object>) shadow.get("meta");
         assertThat(metaResult.get("version")).isEqualTo("5");
+    }
+
+    @Test
+    void updateDesiredShadow_shouldDispatchDeltaCommandWhenDesiredDiffersFromReported() throws Exception {
+        stubDevice();
+        stubLuaResult("1|6");
+
+        HashOperations<String, Object, Object> hashOps = mock(HashOperations.class);
+        when(stringRedisTemplate.opsForHash()).thenReturn(hashOps);
+        Map<Object, Object> reported = new LinkedHashMap<>();
+        reported.put("power", "0");
+        reported.put("brightness", "50");
+        when(hashOps.entries("aiot:device:shadow:reported:gdev-1")).thenReturn(reported);
+        Map<Object, Object> desired = new LinkedHashMap<>();
+        desired.put("power", "1");
+        desired.put("brightness", "50");
+        when(hashOps.entries("aiot:device:shadow:desired:gdev-1")).thenReturn(desired);
+
+        shadowService.updateDesiredShadow("dev-1", Map.of("power", "1", "brightness", "50"), null);
+
+        ArgumentCaptor<Map<String, String>> fieldsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(redisUtils, times(2)).addToStream(eq("aiot:stream:device-event"), fieldsCaptor.capture());
+
+        List<DeviceEvent> events = new ArrayList<>();
+        for (Map<String, String> fields : fieldsCaptor.getAllValues()) {
+            events.add(objectMapper.readValue(fields.get("payload"), DeviceEvent.class));
+        }
+        assertThat(events).extracting(DeviceEvent::getEventType)
+                .containsExactly(DeviceEventType.SHADOW_DESIRED_UPDATED, DeviceEventType.SHADOW_COMMAND_DISPATCH);
+
+        DeviceEvent command = events.get(1);
+        assertThat(command.getDeviceId()).isEqualTo("gdev-1");
+        assertThat(command.getVersion()).isEqualTo(6L);
+        Map<String, Object> payload = (Map<String, Object>) command.getPayload();
+        assertThat(payload).containsOnlyKeys("power");
+        assertThat(payload.get("power")).isEqualTo(1);
+    }
+
+    @Test
+    void updateDesiredShadow_shouldSkipDispatchWhenDesiredMatchesReported() throws Exception {
+        stubDevice();
+        stubLuaResult("1|7");
+
+        HashOperations<String, Object, Object> hashOps = mock(HashOperations.class);
+        when(stringRedisTemplate.opsForHash()).thenReturn(hashOps);
+        Map<Object, Object> same = new LinkedHashMap<>();
+        same.put("power", "1");
+        when(hashOps.entries("aiot:device:shadow:reported:gdev-1")).thenReturn(same);
+        when(hashOps.entries("aiot:device:shadow:desired:gdev-1")).thenReturn(same);
+
+        shadowService.updateDesiredShadow("dev-1", Map.of("power", "1"), null);
+
+        ArgumentCaptor<Map<String, String>> fieldsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(redisUtils, times(1)).addToStream(eq("aiot:stream:device-event"), fieldsCaptor.capture());
+        DeviceEvent event = objectMapper.readValue(fieldsCaptor.getValue().get("payload"), DeviceEvent.class);
+        assertThat(event.getEventType()).isEqualTo(DeviceEventType.SHADOW_DESIRED_UPDATED);
     }
 
     private void stubDevice() {

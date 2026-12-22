@@ -2,15 +2,39 @@ package com.aiot.common.http;
 
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 import reactor.core.publisher.Mono;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class CrossServiceHttpExecutorBlockingTest {
+
+    @AfterEach
+    void tearDown() {
+        MDC.clear();
+    }
+
+    @Test
+    void shouldPropagateTraceIdIntoBlockingSupplier() {
+        CrossServiceHttpExecutor executor = new CrossServiceHttpExecutor(buildProperties(100L, 1, 20L));
+        MDC.put(TracePropagation.MDC_TRACE_ID_KEY, "trace-blocking-call");
+        AtomicReference<String> observed = new AtomicReference<>();
+
+        String result = executor.executeBlocking("blocking-trace",
+                () -> {
+                    observed.set(TracePropagation.currentTraceId());
+                    return "ok";
+                });
+
+        assertEquals("ok", result);
+        assertEquals("trace-blocking-call", observed.get());
+    }
 
     @Test
     void shouldTimeoutWhenBlockingCallExceedsConfiguredDeadline() {

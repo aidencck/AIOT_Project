@@ -1,6 +1,8 @@
 package com.aiot.rule.service;
 
 import com.aiot.common.config.RedisUtils;
+import com.aiot.common.event.DeviceEvent;
+import com.aiot.common.event.DeviceEventType;
 import com.aiot.rule.dto.RuleApproveRequest;
 import com.aiot.rule.dto.RuleDraftRequest;
 import com.aiot.rule.dto.RuleDraftResponse;
@@ -11,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,15 +27,17 @@ import static org.mockito.Mockito.when;
 class RuleLifecycleServiceTest {
 
     private RuleDefinitionRepository ruleDefinitionRepository;
+    private RuleActionExecutor ruleActionExecutor;
     private RuleLifecycleService ruleLifecycleService;
 
     @BeforeEach
     void setUp() {
         ruleDefinitionRepository = mock(RuleDefinitionRepository.class);
+        ruleActionExecutor = mock(RuleActionExecutor.class);
         ruleLifecycleService = new RuleLifecycleService(
                 ruleDefinitionRepository,
                 mock(RedisUtils.class),
-                mock(RuleActionExecutor.class),
+                ruleActionExecutor,
                 mock(OpsClosureService.class)
         );
     }
@@ -123,6 +128,57 @@ class RuleLifecycleServiceTest {
 
         assertEquals(1, rules.size());
         assertEquals("rule-1", rules.get(0).getRuleId());
+    }
+
+    @Test
+    void shouldCleanupRulesReferencingDeletedDevice() {
+        RuleDefinition matching = draftDefinition("rule-1");
+        RuleDefinition other = RuleDefinition.builder()
+                .ruleId("rule-2")
+                .conditionEventType("DEVICE_OFFLINE")
+                .conditionDeviceId("dev-9")
+                .actionType("ALARM_CREATE")
+                .status("APPROVED")
+                .build();
+        when(ruleDefinitionRepository.findAll()).thenReturn(List.of(matching, other));
+
+        DeviceEvent event = DeviceEvent.builder()
+                .eventId("evt-del")
+                .eventType(DeviceEventType.DEVICE_DELETED)
+                .deviceId("dev-1")
+                .timestamp(System.currentTimeMillis())
+                .payload(Map.of("deviceId", "dev-1", "globalDeviceId", "gdev-1"))
+                .build();
+
+        ruleLifecycleService.executeByEvent(event);
+
+        verify(ruleDefinitionRepository).deleteById("rule-1");
+        verify(ruleDefinitionRepository, never()).deleteById("rule-2");
+        verify(ruleActionExecutor, never()).execute(any(RuleDefinition.class), any(DeviceEvent.class));
+    }
+
+    @Test
+    void shouldCleanupRulesByGlobalDeviceIdFromPayload() {
+        RuleDefinition byGlobalId = RuleDefinition.builder()
+                .ruleId("rule-global")
+                .conditionEventType("DEVICE_OFFLINE")
+                .conditionDeviceId("gdev-1")
+                .actionType("ALARM_CREATE")
+                .status("APPROVED")
+                .build();
+        when(ruleDefinitionRepository.findAll()).thenReturn(List.of(byGlobalId));
+
+        DeviceEvent event = DeviceEvent.builder()
+                .eventId("evt-del-2")
+                .eventType(DeviceEventType.DEVICE_DELETED)
+                .deviceId("gdev-1")
+                .timestamp(System.currentTimeMillis())
+                .payload(Map.of("deviceId", "dev-1", "globalDeviceId", "gdev-1"))
+                .build();
+
+        ruleLifecycleService.executeByEvent(event);
+
+        verify(ruleDefinitionRepository).deleteById("rule-global");
     }
 
     private RuleDefinition draftDefinition(String ruleId) {

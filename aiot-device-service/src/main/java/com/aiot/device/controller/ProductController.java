@@ -1,5 +1,6 @@
 package com.aiot.device.controller;
 
+import com.aiot.device.annotation.RequirePlatformRole;
 import com.aiot.device.dto.ProductReq;
 import com.aiot.device.dto.ProductResp;
 import com.aiot.device.service.ProductService;
@@ -39,6 +40,7 @@ public class ProductController {
     @Operation(summary = "创建产品", description = "创建新的产品定义")
     @ApiResponse(responseCode = "201", description = "创建成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public String createProduct(@Valid @RequestBody ProductReq req) {
@@ -63,6 +65,7 @@ public class ProductController {
     @Operation(summary = "删除产品", description = "根据产品 Key 删除产品")
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "404", description = "产品不存在")
+    @RequirePlatformRole
     @DeleteMapping("/{productKey}")
     public Void deleteProduct(@Parameter(description = "产品 Key") @PathVariable @NotBlank(message = "productKey 不能为空") String productKey) {
         productService.deleteProduct(productKey);
@@ -73,6 +76,7 @@ public class ProductController {
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
     @ApiResponse(responseCode = "404", description = "产品不存在")
+    @RequirePlatformRole
     @PutMapping("/{productKey}/thing-model")
     public Void updateThingModel(@Parameter(description = "产品 Key") @PathVariable @NotBlank(message = "productKey 不能为空") String productKey,
                                  @RequestBody @NotBlank(message = "thingModelJson 不能为空") String thingModelJson) {

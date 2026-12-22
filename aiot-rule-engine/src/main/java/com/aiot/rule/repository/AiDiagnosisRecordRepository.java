@@ -13,6 +13,8 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -80,6 +82,47 @@ public class AiDiagnosisRecordRepository {
         AiDiagnosisRecord mysqlRecord = aiMysqlRecordReader.findDiagnosisById(diagnosisId);
         aiPersistenceMetrics.recordFallback("diagnosis", "redis", "mysql", mysqlRecord != null);
         return mysqlRecord;
+    }
+
+    // Implements [P0-3] 幂等查重: 按 (event_id, scene_type) 读取既有诊断记录
+    public AiDiagnosisRecord findByEventIdAndSceneType(String eventId, String sceneType) {
+        AiPersistenceReadMode configuredMode = aiPersistenceMysqlProperties.resolvedReadMode();
+        var readDecision = aiPersistenceReadModeResolver.resolve();
+        AiPersistenceReadMode readMode = readDecision.effectiveMode();
+        if (readMode == AiPersistenceReadMode.MYSQL) {
+            AiDiagnosisRecord mysqlRecord = aiMysqlRecordReader.findDiagnosisByEventIdAndSceneType(eventId, sceneType);
+            aiPersistenceMetrics.recordRead("diagnosis", configuredMode.name(), "mysql", mysqlRecord != null);
+            return mysqlRecord;
+        }
+        if (readMode == AiPersistenceReadMode.DUAL && readDecision.mysqlCutoverReady()) {
+            AiDiagnosisRecord mysqlRecord = aiMysqlRecordReader.findDiagnosisByEventIdAndSceneType(eventId, sceneType);
+            aiPersistenceMetrics.recordRead("diagnosis", configuredMode.name(), "mysql", mysqlRecord != null);
+            if (mysqlRecord != null) {
+                return mysqlRecord;
+            }
+            AiDiagnosisRecord redisRecord = findRedisByEventIdAndSceneType(eventId, sceneType);
+            aiPersistenceMetrics.recordFallback("diagnosis", "mysql", "redis", redisRecord != null);
+            return redisRecord;
+        }
+        AiDiagnosisRecord redisRecord = findRedisByEventIdAndSceneType(eventId, sceneType);
+        aiPersistenceMetrics.recordRead("diagnosis", configuredMode.name(), "redis", redisRecord != null);
+        if (redisRecord != null || readMode == AiPersistenceReadMode.REDIS) {
+            return redisRecord;
+        }
+        AiDiagnosisRecord mysqlRecord = aiMysqlRecordReader.findDiagnosisByEventIdAndSceneType(eventId, sceneType);
+        aiPersistenceMetrics.recordFallback("diagnosis", "redis", "mysql", mysqlRecord != null);
+        return mysqlRecord;
+    }
+
+    private AiDiagnosisRecord findRedisByEventIdAndSceneType(String eventId, String sceneType) {
+        Map<Object, Object> entries = redisTemplate.opsForHash().entries(STORE_KEY);
+        return entries.values().stream()
+                .map(payload -> fromJson(payload, eventId))
+                .filter(Objects::nonNull)
+                .filter(record -> eventId.equals(record.getEventId())
+                        && sceneType.equalsIgnoreCase(record.getSceneType()))
+                .findFirst()
+                .orElse(null);
     }
 
     private AiDiagnosisRecord findRedisById(String diagnosisId) {

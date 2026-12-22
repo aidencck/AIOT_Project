@@ -4,6 +4,9 @@ import com.aiot.common.dto.ai.AiDiagnosisRequest;
 import com.aiot.common.event.DeviceEvent;
 import com.aiot.common.event.DeviceEventType;
 import com.aiot.rule.model.RuleDefinition;
+import com.aiot.rule.notify.NotificationDispatchService;
+import com.aiot.rule.notify.NotificationMessage;
+import com.aiot.rule.notify.NotificationResult;
 import com.aiot.rule.security.WebhookUrlValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,12 +20,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class RuleActionExecutorTest {
 
     private ObjectMapper objectMapper;
     private OpsClosureService opsClosureService;
     private AiDiagnosisService aiDiagnosisService;
+    private NotificationDispatchService notificationDispatchService;
     private RuleActionExecutor ruleActionExecutor;
 
     @BeforeEach
@@ -30,10 +35,12 @@ class RuleActionExecutorTest {
         objectMapper = new ObjectMapper();
         opsClosureService = mock(OpsClosureService.class);
         aiDiagnosisService = mock(AiDiagnosisService.class);
+        notificationDispatchService = mock(NotificationDispatchService.class);
         Executor synchronousExecutor = Runnable::run;
         // WebhookUrlValidator 为 mock：validate 默认 doNothing，不会发起真实校验
         WebhookUrlValidator webhookUrlValidator = mock(WebhookUrlValidator.class);
-        ruleActionExecutor = new RuleActionExecutor(objectMapper, opsClosureService, aiDiagnosisService, synchronousExecutor, webhookUrlValidator);
+        ruleActionExecutor = new RuleActionExecutor(objectMapper, opsClosureService, aiDiagnosisService,
+                synchronousExecutor, webhookUrlValidator, notificationDispatchService);
     }
 
     @Test
@@ -158,6 +165,56 @@ class RuleActionExecutorTest {
 
         verify(opsClosureService, never()).createAlarmAndWorkOrder(any(), any(), any());
         verify(aiDiagnosisService, never()).diagnose(any(AiDiagnosisRequest.class));
+    }
+
+    @Test
+    void shouldDispatchNotifyActionWithParsedPayload() {
+        when(notificationDispatchService.dispatch(any(NotificationMessage.class)))
+                .thenReturn(NotificationResult.success("WECOM", 1));
+        RuleDefinition rule = rule("NOTIFY", "{\"channel\":\"WECOM\",\"title\":\"设备离线\",\"content\":\"设备 d1 掉线\"}");
+        DeviceEvent event = event(DeviceEventType.DEVICE_OFFLINE);
+
+        ruleActionExecutor.execute(rule, event);
+
+        ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
+        verify(notificationDispatchService).dispatch(captor.capture());
+        NotificationMessage message = captor.getValue();
+        assertThat(message.getChannel()).isEqualTo("WECOM");
+        assertThat(message.getTitle()).isEqualTo("设备离线");
+        assertThat(message.getContent()).isEqualTo("设备 d1 掉线");
+        assertThat(message.getRuleId()).isEqualTo("rule-1");
+        assertThat(message.getEventId()).isEqualTo("event-1");
+        // NOTIFY 动作不进入告警-工单闭环
+        verify(opsClosureService, never()).createAlarmAndWorkOrder(any(), any(), any());
+    }
+
+    @Test
+    void shouldNormalizeLowercaseNotifyAndUseFallbackContentWhenPayloadBlank() {
+        when(notificationDispatchService.dispatch(any(NotificationMessage.class)))
+                .thenReturn(NotificationResult.success("WECOM", 1));
+        RuleDefinition rule = rule("notify", null);
+        DeviceEvent event = event(DeviceEventType.DEVICE_OFFLINE);
+
+        ruleActionExecutor.execute(rule, event);
+
+        ArgumentCaptor<NotificationMessage> captor = ArgumentCaptor.forClass(NotificationMessage.class);
+        verify(notificationDispatchService).dispatch(captor.capture());
+        NotificationMessage message = captor.getValue();
+        assertThat(message.getChannel()).isNull();
+        assertThat(message.getContent()).contains("ruleId=rule-1").contains("deviceId=device-1");
+    }
+
+    @Test
+    void shouldNotFailRuleExecutionWhenNotifyDispatchReportsFailure() {
+        when(notificationDispatchService.dispatch(any(NotificationMessage.class)))
+                .thenReturn(NotificationResult.failure("WECOM", 3, "boom"));
+        RuleDefinition rule = rule("NOTIFY", "content-text");
+        DeviceEvent event = event(DeviceEventType.DEVICE_OFFLINE);
+
+        ruleActionExecutor.execute(rule, event);
+
+        verify(notificationDispatchService).dispatch(any(NotificationMessage.class));
+        verify(opsClosureService, never()).createAlarmAndWorkOrder(any(), any(), any());
     }
 
     private RuleDefinition rule(String actionType, String actionPayload) {

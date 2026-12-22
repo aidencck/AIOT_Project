@@ -23,7 +23,7 @@ final class DefaultAiotJwtService implements AiotJwtService {
     }
 
     @Override
-    public String issueUserToken(String userId, String globalUserId, String phone) {
+    public String issueUserToken(String userId, String globalUserId, String phone, String tenantId) {
         Long expirationMs = properties.getExpiration();
         if (expirationMs == null || expirationMs <= 0) {
             throw new IllegalArgumentException("aiot.security.jwt.expiration is required and must be > 0 when issuing tokens.");
@@ -40,8 +40,14 @@ final class DefaultAiotJwtService implements AiotJwtService {
                 .setSubject(userId)
                 .setId(UUID.randomUUID().toString())
                 .claim("global_user_id", resolvedGlobalUserId)
-                .claim("phone", phone)
-                .setIssuedAt(now)
+                .claim("phone", phone);
+
+        // Implements [D4/W2.4]：租户非空时写入 tenant_id claim，供网关注入 X-Tenant-Id
+        if (StringUtils.hasText(tenantId)) {
+            builder.claim("tenant_id", tenantId);
+        }
+
+        builder.setIssuedAt(now)
                 .setExpiration(exp)
                 .signWith(getSigningKey(), SignatureAlgorithm.HS256);
 

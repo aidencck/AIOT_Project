@@ -1,5 +1,6 @@
 package com.aiot.common.config;
 
+import com.aiot.common.tenant.TenantContext;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.connection.stream.MapRecord;
 import org.springframework.data.redis.connection.stream.RecordId;
@@ -70,8 +71,15 @@ public class RedisUtils {
 
     /**
      * 构建符合规范的 Key
+     * 无租户上下文：aiot:{module}:{entity}:{id}（旧格式，字节级不变）
+     * 有租户上下文：aiot:{tenant}:{module}:{entity}:{id}
      */
     public String buildKey(String module, String entity, String id) {
+        // Implements [D4/W2.4] 租户前缀兼容升级：无租户上下文时保持旧格式，保证既有调用/测试不破
+        String tenant = TenantContext.get();
+        if (tenant != null && !tenant.isBlank()) {
+            return String.format("aiot:%s:%s:%s:%s", tenant, module, entity, id);
+        }
         return String.format("aiot:%s:%s:%s", module, entity, id);
     }
 

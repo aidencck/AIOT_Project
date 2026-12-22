@@ -2,6 +2,7 @@ package com.aiot.device.listener;
 
 import com.aiot.common.event.DeviceEvent;
 import com.aiot.common.event.DeviceEventType;
+import com.aiot.device.service.DeviceCommandService;
 import com.aiot.device.service.DeviceEventHistoryService;
 import com.aiot.device.service.DeviceStatusBufferService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,6 +26,7 @@ public class DeviceStatusStreamSubscriber implements StreamListener<String, MapR
     private final ObjectMapper objectMapper;
     private final DeviceStatusBufferService bufferService;
     private final DeviceEventHistoryService deviceEventHistoryService;
+    private final DeviceCommandService deviceCommandService;
     private final StringRedisTemplate stringRedisTemplate;
     private final String deviceStatusStream;
     private final String dlqStream;
@@ -34,6 +36,7 @@ public class DeviceStatusStreamSubscriber implements StreamListener<String, MapR
             ObjectMapper objectMapper,
             DeviceStatusBufferService bufferService,
             DeviceEventHistoryService deviceEventHistoryService,
+            DeviceCommandService deviceCommandService,
             StringRedisTemplate stringRedisTemplate,
             @Value("${aiot.events.device-status-stream:aiot:stream:device-event}") String deviceStatusStream,
             @Value("${aiot.events.device-status-dlq-stream:aiot:stream:device-event:dlq}") String dlqStream,
@@ -41,6 +44,7 @@ public class DeviceStatusStreamSubscriber implements StreamListener<String, MapR
         this.objectMapper = objectMapper;
         this.bufferService = bufferService;
         this.deviceEventHistoryService = deviceEventHistoryService;
+        this.deviceCommandService = deviceCommandService;
         this.stringRedisTemplate = stringRedisTemplate;
         this.deviceStatusStream = deviceStatusStream;
         this.dlqStream = dlqStream;
@@ -57,6 +61,17 @@ public class DeviceStatusStreamSubscriber implements StreamListener<String, MapR
                 return;
             }
             DeviceEvent event = objectMapper.readValue(body, DeviceEvent.class);
+            // Implements [D1/W2.2]：指令闭环事件路由（影子下行指令 / 设备回执）
+            if (event.getEventType() == DeviceEventType.SHADOW_COMMAND_DISPATCH) {
+                deviceCommandService.handleShadowDispatch(event);
+                shouldAck = true;
+                return;
+            }
+            if (event.getEventType() == DeviceEventType.COMMAND_ACK) {
+                deviceCommandService.handleAck(event);
+                shouldAck = true;
+                return;
+            }
             Integer status = mapStatus(event.getEventType());
             if (status == null || !StringUtils.hasText(event.getDeviceId())) {
                 shouldAck = true;

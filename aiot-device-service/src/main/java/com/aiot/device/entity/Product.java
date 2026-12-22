@@ -35,6 +35,11 @@ public class Product {
      */
     private String thingModelJson;
 
+    /**
+     * 物模型版本号（Implements [AC-1.2]），每次物模型变更递增
+     */
+    private String thingModelVersion;
+
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;
 

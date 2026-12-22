@@ -1,6 +1,7 @@
 package com.aiot.common.http;
 
 import com.aiot.common.api.ResultCode;
+import com.aiot.common.concurrent.MdcTaskDecorator;
 import com.aiot.common.exception.BusinessException;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -11,6 +12,8 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -24,6 +27,11 @@ public class CrossServiceHttpExecutor {
 
     private final CrossServiceHttpProperties properties;
     private final Map<String, SimpleCircuitBreaker> circuitBreakers = new ConcurrentHashMap<>();
+
+    /** MDC（traceId）跨线程透传：装饰提交到公共线程池的阻塞任务，避免 traceId 丢失。 */
+    private final MdcTaskDecorator mdcTaskDecorator = new MdcTaskDecorator();
+    private final Executor mdcAwareExecutor =
+            command -> ForkJoinPool.commonPool().execute(mdcTaskDecorator.decorate(command));
 
     public CrossServiceHttpExecutor(CrossServiceHttpProperties properties) {
         this.properties = properties;
@@ -66,7 +74,7 @@ public class CrossServiceHttpExecutor {
         );
         breaker.preCheck();
         try {
-            T result = CompletableFuture.supplyAsync(requestSupplier)
+            T result = CompletableFuture.supplyAsync(requestSupplier, mdcAwareExecutor)
                     .get(properties.getTimeoutMs(), TimeUnit.MILLISECONDS);
             breaker.onSuccess();
             return result;

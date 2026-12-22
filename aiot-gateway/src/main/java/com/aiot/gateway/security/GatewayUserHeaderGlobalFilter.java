@@ -31,6 +31,7 @@ public class GatewayUserHeaderGlobalFilter implements GlobalFilter, Ordered {
     private static final String USER_ID_HEADER = "X-User-Id";
     private static final String GLOBAL_USER_ID_HEADER = "X-Global-User-Id";
     private static final String USER_PHONE_HEADER = "X-User-Phone";
+    private static final String TENANT_ID_HEADER = "X-Tenant-Id";
     private static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
     private static final String TRACE_ID_HEADER = "X-Trace-Id";
     private static final Pattern TRACE_ID_PATTERN = Pattern.compile("[A-Za-z0-9._:-]{1,64}");
@@ -57,6 +58,7 @@ public class GatewayUserHeaderGlobalFilter implements GlobalFilter, Ordered {
                     headers.remove(USER_ID_HEADER);
                     headers.remove(GLOBAL_USER_ID_HEADER);
                     headers.remove(USER_PHONE_HEADER);
+                    headers.remove(TENANT_ID_HEADER);
                     headers.remove(INTERNAL_TOKEN_HEADER);
 
                     // 透传统一链路 traceId
@@ -70,6 +72,10 @@ public class GatewayUserHeaderGlobalFilter implements GlobalFilter, Ordered {
                     }
                     if (principal != null && StringUtils.hasText(principal.phone())) {
                         headers.set(USER_PHONE_HEADER, principal.phone());
+                    }
+                    // Implements [D4/W2.4]：从可信 JWT claim 注入租户头（已先清除伪造头）
+                    if (principal != null && StringUtils.hasText(principal.tenantId())) {
+                        headers.set(TENANT_ID_HEADER, principal.tenantId());
                     }
                     if (path != null
                             && path.startsWith("/api/v1/internal/")
@@ -105,11 +111,13 @@ public class GatewayUserHeaderGlobalFilter implements GlobalFilter, Ordered {
             Claims claims = jwtService.verify(token);
             Object phone = claims.get("phone");
             Object globalUserId = claims.get("global_user_id");
+            Object tenantId = claims.get("tenant_id");
             String subject = claims.getSubject();
             return new AiotJwtPrincipal(
                     subject,
                     globalUserId == null ? subject : String.valueOf(globalUserId),
-                    phone == null ? null : String.valueOf(phone));
+                    phone == null ? null : String.valueOf(phone),
+                    tenantId == null ? null : String.valueOf(tenantId));
         } catch (Exception ex) {
             // token 无效/过期：交由 Security 层统一拦截并返回 401，这里仅不下发身份头
             return null;

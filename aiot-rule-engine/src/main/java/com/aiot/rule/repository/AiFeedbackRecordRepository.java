@@ -13,6 +13,8 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -88,6 +90,47 @@ public class AiFeedbackRecordRepository {
         AiFeedbackRecord mysqlRecord = aiMysqlRecordReader.findFeedbackById(feedbackId);
         aiPersistenceMetrics.recordFallback("feedback", "redis", "mysql", mysqlRecord != null);
         return mysqlRecord;
+    }
+
+    // Implements [P0-4] 幂等查重: 按 (diagnosis_id, operator_id) 读取既有反馈记录
+    public AiFeedbackRecord findByDiagnosisIdAndOperatorId(String diagnosisId, String operatorId) {
+        AiPersistenceReadMode configuredMode = aiPersistenceMysqlProperties.resolvedReadMode();
+        var readDecision = aiPersistenceReadModeResolver.resolve();
+        AiPersistenceReadMode readMode = readDecision.effectiveMode();
+        if (readMode == AiPersistenceReadMode.MYSQL) {
+            AiFeedbackRecord mysqlRecord = aiMysqlRecordReader.findFeedbackByDiagnosisIdAndOperatorId(diagnosisId, operatorId);
+            aiPersistenceMetrics.recordRead("feedback", configuredMode.name(), "mysql", mysqlRecord != null);
+            return mysqlRecord;
+        }
+        if (readMode == AiPersistenceReadMode.DUAL && readDecision.mysqlCutoverReady()) {
+            AiFeedbackRecord mysqlRecord = aiMysqlRecordReader.findFeedbackByDiagnosisIdAndOperatorId(diagnosisId, operatorId);
+            aiPersistenceMetrics.recordRead("feedback", configuredMode.name(), "mysql", mysqlRecord != null);
+            if (mysqlRecord != null) {
+                return mysqlRecord;
+            }
+            AiFeedbackRecord redisRecord = findRedisByDiagnosisIdAndOperatorId(diagnosisId, operatorId);
+            aiPersistenceMetrics.recordFallback("feedback", "mysql", "redis", redisRecord != null);
+            return redisRecord;
+        }
+        AiFeedbackRecord redisRecord = findRedisByDiagnosisIdAndOperatorId(diagnosisId, operatorId);
+        aiPersistenceMetrics.recordRead("feedback", configuredMode.name(), "redis", redisRecord != null);
+        if (redisRecord != null || readMode == AiPersistenceReadMode.REDIS) {
+            return redisRecord;
+        }
+        AiFeedbackRecord mysqlRecord = aiMysqlRecordReader.findFeedbackByDiagnosisIdAndOperatorId(diagnosisId, operatorId);
+        aiPersistenceMetrics.recordFallback("feedback", "redis", "mysql", mysqlRecord != null);
+        return mysqlRecord;
+    }
+
+    private AiFeedbackRecord findRedisByDiagnosisIdAndOperatorId(String diagnosisId, String operatorId) {
+        Map<Object, Object> entries = redisTemplate.opsForHash().entries(STORE_KEY);
+        return entries.values().stream()
+                .map(payload -> fromJson(payload, diagnosisId))
+                .filter(Objects::nonNull)
+                .filter(record -> diagnosisId.equals(record.getDiagnosisId())
+                        && Objects.equals(operatorId, record.getOperatorId()))
+                .findFirst()
+                .orElse(null);
     }
 
     private AiFeedbackRecord findRedisById(String feedbackId) {

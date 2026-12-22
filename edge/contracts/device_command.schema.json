@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://aiot.edge/contracts/device_command.schema.json",
+  "title": "DeviceCommand",
+  "description": "Implements [D1/W2.2] 云端↔设备指令下发/回执契约（downlink + ack）。downlink 由云端下发（COMMAND_DISPATCH），ack 由设备执行后回执（COMMAND_ACK）；用于 device_command 生命周期收敛与影子 reported 回写。",
+  "type": "object",
+  "required": [
+    "commandId",
+    "deviceId",
+    "commandName",
+    "status"
+  ],
+  "properties": {
+    "commandId": {
+      "type": "string",
+      "description": "指令唯一 ID（幂等键；ack 通过该 ID 关联 downlink）"
+    },
+    "deviceId": {
+      "type": "string",
+      "description": "目标设备全局 ID"
+    },
+    "productKey": {
+      "type": "string",
+      "description": "产品 Key（用于拼接 MQTT 下行 topic）"
+    },
+    "deviceName": {
+      "type": "string",
+      "description": "设备名（用于拼接 MQTT 下行 topic）"
+    },
+    "commandName": {
+      "type": "string",
+      "description": "指令名称（如 property.set）"
+    },
+    "params": {
+      "type": "object",
+      "description": "指令参数（键值对）"
+    },
+    "status": {
+      "type": "string",
+      "description": "指令状态",
+      "enum": ["PENDING", "SENT", "ACKED", "FAILED", "TIMEOUT"]
+    },
+    "messageId": {
+      "type": "string",
+      "description": "下行消息 ID（MQTT/EMQX 侧）"
+    },
+    "errorMessage": {
+      "type": "string",
+      "description": "失败原因（status=FAILED/TIMEOUT 时非空）"
+    },
+    "traceId": {
+      "type": "string",
+      "description": "链路追踪 ID（元数据）"
+    },
+    "createdAt": {
+      "type": "integer",
+      "description": "下发时间戳（毫秒）"
+    },
+    "ackedAt": {
+      "type": "integer",
+      "description": "回执时间戳（毫秒）"
+    }
+  }
+}

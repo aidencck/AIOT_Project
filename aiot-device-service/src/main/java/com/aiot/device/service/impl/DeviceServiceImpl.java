@@ -1,8 +1,12 @@
 package com.aiot.device.service.impl;
 
 import com.aiot.common.api.ResultCode;
+import com.aiot.common.config.RedisUtils;
 import com.aiot.common.dto.device.DeviceStatusSummaryResp;
+import com.aiot.common.event.DeviceEvent;
+import com.aiot.common.event.DeviceEventType;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.security.DeviceSecretCodec;
 import com.aiot.device.dto.DevicePageReq;
 import com.aiot.device.dto.DevicePageResp;
 import com.aiot.device.dto.DeviceReq;
@@ -25,14 +29,21 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
+import java.util.HashMap;
 import java.util.List;
 import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -54,6 +65,21 @@ public class DeviceServiceImpl implements DeviceService {
 
     @Autowired
     private DeviceIdentityResolver deviceIdentityResolver;
+
+    @Autowired
+    private DeviceSecretCodec deviceSecretCodec;
+
+    @Autowired
+    private RedisUtils redisUtils;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Value("${aiot.events.device-status-stream:aiot:stream:device-event}")
+    private String deviceEventStream;
+
+    private static final List<String> SHADOW_KEY_NAMESPACES = List.of(
+            "shadow:reported", "shadow:desired", "shadow:meta", "shadow:version");
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -95,7 +121,9 @@ public class DeviceServiceImpl implements DeviceService {
         credential.setDeviceId(device.getId());
         credential.setAuthType(1); // 1-一机一密
         String deviceSecret = UUID.randomUUID().toString().replace("-", "");
-        credential.setDeviceSecret(deviceSecret);
+        // Implements [AC-4.2]：密文落库 + SHA-256 指纹，明文仅在本次响应返回一次
+        credential.setDeviceSecret(deviceSecretCodec.protect(deviceSecret));
+        credential.setDeviceSecretHash(deviceSecretCodec.fingerprint(deviceSecret));
         credentialRepository.insert(credential);
 
         DeviceResp resp = convertToResp(device);
@@ -163,6 +191,8 @@ public class DeviceServiceImpl implements DeviceService {
         Product product = resolveProduct(device.getProductKey());
 
         if (StringUtils.hasText(req.getDeviceName())) {
+            // Implements [AC-2.2]：重命名时校验同产品下 deviceName 唯一
+            ensureDeviceNameUnique(device.getProductKey(), req.getDeviceName(), device.getId());
             device.setDeviceName(req.getDeviceName());
         }
         if (req.getGlobalDeviceId() != null) {
@@ -215,6 +245,70 @@ public class DeviceServiceImpl implements DeviceService {
         LambdaQueryWrapper<DeviceCredential> cw = new LambdaQueryWrapper<>();
         cw.eq(DeviceCredential::getDeviceId, device.getId());
         credentialRepository.delete(cw);
+
+        // 级联清理放到事务提交后执行：避免删除事务回滚时已清掉影子/规则引用造成数据丢失
+        String canonicalDeviceId = deviceIdentityResolver.resolveGlobalDeviceId(device);
+        Runnable cascade = () -> {
+            cleanShadowKeys(canonicalDeviceId);
+            if (StringUtils.hasText(device.getId()) && !device.getId().equals(canonicalDeviceId)) {
+                cleanShadowKeys(device.getId());
+            }
+            publishDeviceDeletedEvent(device, canonicalDeviceId);
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    cascade.run();
+                }
+            });
+        } else {
+            cascade.run();
+        }
+    }
+
+    private void cleanShadowKeys(String shadowDeviceId) {
+        if (redisUtils == null || !StringUtils.hasText(shadowDeviceId)) {
+            return;
+        }
+        for (String namespace : SHADOW_KEY_NAMESPACES) {
+            try {
+                redisUtils.delete(redisUtils.buildKey("device", namespace, shadowDeviceId));
+            } catch (Exception ex) {
+                log.warn("清理设备影子键失败, namespace={}, shadowDeviceId={}", namespace, shadowDeviceId, ex);
+            }
+        }
+    }
+
+    private void publishDeviceDeletedEvent(Device device, String canonicalDeviceId) {
+        if (redisUtils == null || objectMapper == null || !StringUtils.hasText(deviceEventStream)) {
+            return;
+        }
+        Map<String, Object> detail = new HashMap<>();
+        detail.put("deviceId", device.getId());
+        detail.put("globalDeviceId", canonicalDeviceId);
+        detail.put("homeId", device.getHomeId());
+        DeviceEvent event = DeviceEvent.builder()
+                .eventId(UUID.randomUUID().toString())
+                .eventType(DeviceEventType.DEVICE_DELETED)
+                .deviceId(canonicalDeviceId)
+                .timestamp(System.currentTimeMillis())
+                .source("aiot-device-service")
+                .traceId(MDC.get("traceId"))
+                .version(1L)
+                .payload(detail)
+                .build();
+        try {
+            String payload = objectMapper.writeValueAsString(event);
+            Map<String, String> fields = new HashMap<>();
+            fields.put("eventId", event.getEventId());
+            fields.put("eventType", event.getEventType().name());
+            fields.put("deviceId", canonicalDeviceId);
+            fields.put("payload", payload);
+            redisUtils.addToStream(deviceEventStream, fields);
+        } catch (Exception ex) {
+            log.warn("发布设备删除事件失败, deviceId={}", device.getId(), ex);
+        }
     }
 
     @Override
@@ -299,6 +393,33 @@ public class DeviceServiceImpl implements DeviceService {
         }
     }
 
+    /**
+     * Implements [AC-2.2]：校验同一 productKey 下 deviceName 全局唯一，命中冲突即抛出可读错误。
+     *
+     * <p>设备主身份为 (productKey, deviceName)；新建/幂等创建由 {@code findSingleDevice} 保证，
+     * 此处覆盖重命名（更新/认领）路径——排除自身后若仍存在同名设备则视为冲突。</p>
+     *
+     * @param productKey      产品标识
+     * @param deviceName      待校验的设备名称
+     * @param currentDeviceId 当前设备 id（排除自身）
+     */
+    private void ensureDeviceNameUnique(String productKey, String deviceName, String currentDeviceId) {
+        if (!StringUtils.hasText(deviceName)) {
+            return;
+        }
+        LambdaQueryWrapper<Device> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(Device::getProductKey, productKey)
+                .eq(Device::getDeviceName, deviceName);
+        for (Device conflict : deviceRepository.selectList(wrapper)) {
+            boolean sameDevice = StringUtils.hasText(currentDeviceId)
+                    && currentDeviceId.equals(conflict.getId());
+            if (!sameDevice) {
+                throw new BusinessException(ResultCode.VALIDATE_FAILED,
+                        String.format("同一产品下设备名称已存在: productKey=%s, deviceName=%s", productKey, deviceName));
+            }
+        }
+    }
+
     private Device findSingleDevice(String productKey, String deviceSn, String deviceName) {
         List<Device> existedDevices = findDevicesByPrimaryIdentity(productKey, deviceSn, deviceName);
         if (existedDevices.isEmpty()) {
@@ -350,6 +471,8 @@ public class DeviceServiceImpl implements DeviceService {
         }
         if ((req.getDeviceName() != null || !StringUtils.hasText(existed.getDeviceName()))
                 && StringUtils.hasText(resolvedDeviceName)) {
+            // Implements [AC-2.2]：认领/重命名时校验同产品下 deviceName 唯一
+            ensureDeviceNameUnique(existed.getProductKey(), resolvedDeviceName, existed.getId());
             existed.setDeviceName(resolvedDeviceName);
         }
         existed.setHomeId(req.getHomeId());
@@ -376,7 +499,8 @@ public class DeviceServiceImpl implements DeviceService {
 
         DeviceCredential credential = loadCredential(existed.getId());
         DeviceResp resp = convertToResp(existed);
-        resp.setDeviceSecret(credential.getDeviceSecret());
+        // Implements [AC-4.2]：认领返回前解密还原为明文（仅此一次对外）
+        resp.setDeviceSecret(deviceSecretCodec.reveal(credential.getDeviceSecret()));
         return resp;
     }
 

@@ -13,12 +13,15 @@ import org.springframework.data.redis.connection.stream.StreamRecords;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.stream.StreamListener;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Slf4j
 @Component
@@ -115,6 +118,8 @@ public class DeviceEventSubscriber implements StreamListener<String, MapRecord<S
             if (event.getEventType() == DeviceEventType.SHADOW_DESIRED_UPDATED
                     || event.getEventType() == DeviceEventType.SHADOW_REPORTED_UPDATED) {
                 recordShadowAudit(event, String.valueOf(message.getId()));
+            } else if (event.getEventType() == DeviceEventType.DEVICE_DELETED) {
+                removeShadowAudit(event);
             }
             shouldAck = true;
             successCounter.increment();
@@ -188,6 +193,33 @@ public class DeviceEventSubscriber implements StreamListener<String, MapRecord<S
                     key, field, deviceId, event.getEventType(), event.getVersion());
         } catch (Exception ex) {
             log.warn("Failed to record shadow audit, key={}, field={}, recordId={}", key, field, recordId, ex);
+        }
+    }
+
+    /**
+     * 设备删除级联：清理该设备的历史影子审计（审计仅服务自身持有，删除后无保留价值）。
+     * canonical 与 payload 中的历史 deviceId 一并清理，避免遗留幽灵审计。
+     */
+    private void removeShadowAudit(DeviceEvent event) {
+        Set<String> deviceIds = new LinkedHashSet<>();
+        if (StringUtils.hasText(event.getDeviceId())) {
+            deviceIds.add(event.getDeviceId());
+        }
+        Object payload = event.getPayload();
+        if (payload instanceof Map<?, ?> map) {
+            Object rawDeviceId = map.get("deviceId");
+            if (rawDeviceId != null && StringUtils.hasText(String.valueOf(rawDeviceId))) {
+                deviceIds.add(String.valueOf(rawDeviceId));
+            }
+        }
+        for (String deviceId : deviceIds) {
+            String key = SHADOW_AUDIT_KEY_PREFIX + deviceId;
+            try {
+                stringRedisTemplate.delete(key);
+                log.info("Shadow audit removed for deleted device, key={}, deviceId={}", key, deviceId);
+            } catch (Exception ex) {
+                log.warn("Failed to remove shadow audit for deleted device, key={}", key, ex);
+            }
         }
     }
 

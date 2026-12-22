@@ -14,7 +14,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -144,6 +146,10 @@ public class RuleLifecycleService {
             return;
         }
         opsClosureService.refreshDeviceStatus(event);
+        if (event.getEventType() == DeviceEventType.DEVICE_DELETED) {
+            cleanupRulesForDeletedDevice(event);
+            return;
+        }
         for (RuleDefinition rule : ruleDefinitionRepository.findByEventType(
                 event.getEventType() == null ? null : event.getEventType().name())) {
             if (!"APPROVED".equals(rule.getStatus())) {
@@ -164,6 +170,38 @@ public class RuleLifecycleService {
                 continue;
             }
             ruleActionExecutor.execute(rule, event);
+        }
+    }
+
+    /**
+     * 设备删除级联：清理所有以该设备为条件的规则，避免设备已删仍残留幽灵规则引用。
+     * 兼容 canonical(globalDeviceId) 与历史 deviceId 主键两种标识。
+     */
+    private void cleanupRulesForDeletedDevice(DeviceEvent event) {
+        Set<String> identities = new HashSet<>();
+        if (StringUtils.hasText(event.getDeviceId())) {
+            identities.add(event.getDeviceId());
+        }
+        Object payload = event.getPayload();
+        if (payload instanceof Map<?, ?> map) {
+            addIdentity(identities, map.get("deviceId"));
+            addIdentity(identities, map.get("globalDeviceId"));
+        }
+        if (identities.isEmpty()) {
+            return;
+        }
+        for (RuleDefinition rule : ruleDefinitionRepository.findAll()) {
+            String conditionDeviceId = rule.getConditionDeviceId();
+            if (StringUtils.hasText(conditionDeviceId) && identities.contains(conditionDeviceId)) {
+                ruleDefinitionRepository.deleteById(rule.getRuleId());
+                log.info("已清理设备删除后的规则引用, ruleId={}, deviceId={}", rule.getRuleId(), conditionDeviceId);
+            }
+        }
+    }
+
+    private void addIdentity(Set<String> identities, Object value) {
+        if (value != null && StringUtils.hasText(String.valueOf(value))) {
+            identities.add(String.valueOf(value));
         }
     }
 

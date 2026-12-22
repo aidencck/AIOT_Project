@@ -13,7 +13,8 @@ public enum ResultCode {
     FORBIDDEN(403, "没有相关权限"),
     DEVICE_NOT_FOUND(40401, "设备不存在"),
     PRODUCT_NOT_FOUND(40402, "产品不存在"),
-    DEVICE_OFFLINE(50301, "设备已离线，无法下发指令");
+    DEVICE_OFFLINE(50301, "设备已离线，无法下发指令"),
+    IDEMPOTENT_REPLAY(40902, "重复请求：幂等键已被处理");
 
     private final Integer code;
     private final String message;

@@ -25,10 +25,11 @@ import java.util.Objects;
 public class AiCaseMaterializationTaskRepository {
 
     private static final String STORE_KEY = "aiot:ai:case-materialization-outbox";
+    private static final String TERMINAL_STATUS = "DEAD";
     private static final String UPSERT_SQL = """
             INSERT INTO ai_case_materialization_task
-            (task_id, diagnosis_id, feedback_id, feedback_type, resolution_status, resolution_note, operator_id, queued_at, last_retry_at, retry_count, last_error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (task_id, diagnosis_id, feedback_id, feedback_type, resolution_status, resolution_note, operator_id, queued_at, last_retry_at, retry_count, last_error, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON DUPLICATE KEY UPDATE
             diagnosis_id = VALUES(diagnosis_id),
             feedback_id = VALUES(feedback_id),
@@ -39,10 +40,11 @@ public class AiCaseMaterializationTaskRepository {
             queued_at = VALUES(queued_at),
             last_retry_at = VALUES(last_retry_at),
             retry_count = VALUES(retry_count),
-            last_error = VALUES(last_error)
+            last_error = VALUES(last_error),
+            status = VALUES(status)
             """;
     private static final String DELETE_SQL = "DELETE FROM ai_case_materialization_task WHERE task_id = ?";
-    private static final String OLDEST_SQL = "SELECT MIN(queued_at) FROM ai_case_materialization_task";
+    private static final String OLDEST_SQL = "SELECT MIN(queued_at) FROM ai_case_materialization_task WHERE status <> '" + TERMINAL_STATUS + "'";
 
     private final RedisTemplate<String, Object> redisTemplate;
     private final JdbcTemplate jdbcTemplate;
@@ -60,6 +62,7 @@ public class AiCaseMaterializationTaskRepository {
             .lastRetryAt(readLong(rs.getObject("last_retry_at")))
             .retryCount(readInteger(rs.getObject("retry_count")))
             .lastError(rs.getString("last_error"))
+            .status(rs.getString("status"))
             .build();
 
     public AiCaseMaterializationTaskRepository(RedisTemplate<String, Object> redisTemplate,
@@ -90,7 +93,8 @@ public class AiCaseMaterializationTaskRepository {
                         task.getQueuedAt(),
                         task.getLastRetryAt(),
                         task.getRetryCount(),
-                        task.getLastError()
+                        task.getLastError(),
+                        task.getStatus()
                 );
                 redisTemplate.opsForHash().delete(STORE_KEY, (Object) task.getTaskId());
                 return;
@@ -176,8 +180,9 @@ public class AiCaseMaterializationTaskRepository {
             return jdbcTemplate.query(
                     """
                             SELECT task_id, diagnosis_id, feedback_id, feedback_type, resolution_status, resolution_note, operator_id,
-                                   queued_at, last_retry_at, retry_count, last_error
+                                   queued_at, last_retry_at, retry_count, last_error, status
                             FROM ai_case_materialization_task
+                            WHERE status <> 'DEAD'
                             ORDER BY queued_at ASC, retry_count ASC
                             LIMIT ?
                             """,
@@ -199,6 +204,7 @@ public class AiCaseMaterializationTaskRepository {
         return entries.entrySet().stream()
                 .map(entry -> fromJson(entry.getValue(), String.valueOf(entry.getKey())))
                 .filter(Objects::nonNull)
+                .filter(task -> !TERMINAL_STATUS.equalsIgnoreCase(task.getStatus()))
                 .sorted(comparator)
                 .limit(Math.max(limit, 1))
                 .toList();

@@ -1,8 +1,10 @@
 package com.aiot.device.service.impl;
 
 import com.aiot.common.api.ResultCode;
+import com.aiot.common.config.RedisUtils;
 import com.aiot.common.dto.home.HomeRoomRelationCheckResp;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.security.DeviceSecretCodec;
 import com.aiot.device.dto.DevicePageReq;
 import com.aiot.device.dto.DevicePageResp;
 import com.aiot.device.dto.DeviceReq;
@@ -17,6 +19,7 @@ import com.aiot.device.repository.ProductRepository;
 import com.aiot.device.security.HomePermissionService;
 import com.aiot.device.support.DeviceIdentityResolver;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +29,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -39,6 +45,7 @@ class DeviceServiceImplTest {
     private ProductRepository productRepository;
     private DeviceCredentialRepository credentialRepository;
     private HomePermissionService homePermissionService;
+    private RedisUtils redisUtils;
     private DeviceServiceImpl deviceService;
 
     @BeforeEach
@@ -47,6 +54,9 @@ class DeviceServiceImplTest {
         productRepository = mock(ProductRepository.class);
         credentialRepository = mock(DeviceCredentialRepository.class);
         homePermissionService = mock(HomePermissionService.class);
+        redisUtils = mock(RedisUtils.class);
+        when(redisUtils.buildKey(anyString(), anyString(), anyString()))
+                .thenAnswer(inv -> "aiot:" + inv.getArgument(0) + ":" + inv.getArgument(1) + ":" + inv.getArgument(2));
 
         deviceService = new DeviceServiceImpl();
         ReflectionTestUtils.setField(deviceService, "deviceRepository", deviceRepository);
@@ -54,6 +64,10 @@ class DeviceServiceImplTest {
         ReflectionTestUtils.setField(deviceService, "credentialRepository", credentialRepository);
         ReflectionTestUtils.setField(deviceService, "homePermissionService", homePermissionService);
         ReflectionTestUtils.setField(deviceService, "deviceIdentityResolver", new DeviceIdentityResolver(deviceRepository));
+        ReflectionTestUtils.setField(deviceService, "deviceSecretCodec", new DeviceSecretCodec(""));
+        ReflectionTestUtils.setField(deviceService, "redisUtils", redisUtils);
+        ReflectionTestUtils.setField(deviceService, "objectMapper", new ObjectMapper());
+        ReflectionTestUtils.setField(deviceService, "deviceEventStream", "aiot:stream:device-event");
     }
 
     @Test
@@ -256,6 +270,110 @@ class DeviceServiceImplTest {
         assertEquals("sn-2", device.getDeviceSn());
         assertEquals("auth-2", device.getAuthIdentity());
         verify(deviceRepository).updateById(device);
+    }
+
+    @Test
+    void updateDevice_shouldRejectDuplicateDeviceNameInSameProduct() {
+        Device device = new Device();
+        device.setId("dev-1");
+        device.setProductKey("pk-1");
+        device.setHomeId("home-1");
+        device.setDeviceName("sensor-1");
+        when(deviceRepository.selectByIdentity("dev-1")).thenReturn(device);
+        when(productRepository.selectOne(any())).thenReturn(product("pk-1", 1));
+
+        Device conflict = new Device();
+        conflict.setId("dev-2");
+        conflict.setProductKey("pk-1");
+        conflict.setDeviceName("sensor-2");
+        when(deviceRepository.selectList(any())).thenReturn(List.of(conflict));
+
+        DeviceUpdateReq req = new DeviceUpdateReq();
+        req.setDeviceName("sensor-2");
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> deviceService.updateDevice("dev-1", req));
+        assertEquals(ResultCode.VALIDATE_FAILED, ex.getResultCode());
+        assertTrue(ex.getMessage().contains("设备名称已存在"));
+        verify(deviceRepository, never()).updateById(any(Device.class));
+    }
+
+    @Test
+    void updateDevice_shouldAllowRenameToItsOwnName() {
+        Device device = new Device();
+        device.setId("dev-1");
+        device.setProductKey("pk-1");
+        device.setHomeId("home-1");
+        device.setDeviceName("sensor-1");
+        when(deviceRepository.selectByIdentity("dev-1")).thenReturn(device);
+        when(productRepository.selectOne(any())).thenReturn(product("pk-1", 1));
+        when(deviceRepository.selectList(any())).thenReturn(List.of(device));
+
+        DeviceUpdateReq req = new DeviceUpdateReq();
+        req.setDeviceName("sensor-1");
+
+        deviceService.updateDevice("dev-1", req);
+
+        assertEquals("sensor-1", device.getDeviceName());
+        verify(deviceRepository).updateById(device);
+    }
+
+    @Test
+    void createDevice_shouldProtectAndFingerprintDeviceSecret() {
+        DeviceSecretCodec codec = new DeviceSecretCodec("unit-test-device-secret-key-0123456789");
+        ReflectionTestUtils.setField(deviceService, "deviceSecretCodec", codec);
+
+        DeviceReq req = new DeviceReq();
+        req.setDeviceName("sensor-3");
+        req.setProductKey("pk-1");
+        req.setHomeId("home-1");
+
+        when(productRepository.selectOne(any())).thenReturn(product("pk-1", 1));
+        when(homePermissionService.checkHomeRoomRelation("home-1", null)).thenReturn(validRelation());
+        when(deviceRepository.selectList(any())).thenReturn(List.of());
+        doAnswer(invocation -> 1).when(deviceRepository).insert(any(Device.class));
+
+        DeviceResp resp = deviceService.createDevice(req);
+
+        ArgumentCaptor<DeviceCredential> captor = ArgumentCaptor.forClass(DeviceCredential.class);
+        verify(credentialRepository).insert(captor.capture());
+        DeviceCredential stored = captor.getValue();
+        assertTrue(stored.getDeviceSecret().startsWith(DeviceSecretCodec.PROTECTED_PREFIX));
+        assertEquals(codec.fingerprint(resp.getDeviceSecret()), stored.getDeviceSecretHash());
+        assertEquals(resp.getDeviceSecret(), codec.reveal(stored.getDeviceSecret()));
+    }
+
+    @Test
+    void deleteDevice_shouldCleanShadowAndPublishDeletedEvent() {
+        Device device = new Device();
+        device.setId("dev-1");
+        device.setGlobalDeviceId("gdev-1");
+        device.setHomeId("home-1");
+        when(deviceRepository.selectByIdentity("dev-1")).thenReturn(device);
+        when(deviceRepository.selectList(any())).thenReturn(List.of());
+
+        deviceService.deleteDevice("dev-1");
+
+        verify(deviceRepository).deleteById("dev-1");
+        verify(redisUtils).delete("aiot:device:shadow:reported:gdev-1");
+        verify(redisUtils).delete("aiot:device:shadow:desired:gdev-1");
+        verify(redisUtils).delete("aiot:device:shadow:meta:gdev-1");
+        verify(redisUtils).delete("aiot:device:shadow:version:gdev-1");
+        // 兼容历史主键：canonical 与 deviceId 不一致时两者都要清理
+        verify(redisUtils).delete("aiot:device:shadow:reported:dev-1");
+        verify(redisUtils).addToStream(eq("aiot:stream:device-event"), any());
+    }
+
+    @Test
+    void deleteDevice_shouldRejectWhenGatewayHasSubDevices() {
+        Device gateway = new Device();
+        gateway.setId("gw-1");
+        gateway.setGlobalDeviceId("gw-1");
+        when(deviceRepository.selectByIdentity("gw-1")).thenReturn(gateway);
+        when(deviceRepository.selectList(any())).thenReturn(List.of(new Device()));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> deviceService.deleteDevice("gw-1"));
+        assertEquals(ResultCode.FORBIDDEN, ex.getResultCode());
+        verify(deviceRepository, never()).deleteById(any(String.class));
     }
 
     private Product product(String productKey, int nodeType) {

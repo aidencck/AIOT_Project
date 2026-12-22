@@ -26,15 +26,21 @@ public final class RequestUserContext {
         private final String userId;
         private final String globalUserId;
         private final String phone;
+        private final String tenantId;
 
         public UserInfo(String userId, String phone) {
-            this(userId, userId, phone);
+            this(userId, userId, phone, null);
         }
 
         public UserInfo(String userId, String globalUserId, String phone) {
+            this(userId, globalUserId, phone, null);
+        }
+
+        public UserInfo(String userId, String globalUserId, String phone, String tenantId) {
             this.userId = userId;
             this.globalUserId = globalUserId;
             this.phone = phone;
+            this.tenantId = tenantId;
         }
 
         public String getUserId() {
@@ -47,6 +53,11 @@ public final class RequestUserContext {
 
         public String getPhone() {
             return phone;
+        }
+
+        // Implements [D4/W2.4]：透传租户维度（无租户上下文时为 null）
+        public String getTenantId() {
+            return tenantId;
         }
     }
 }

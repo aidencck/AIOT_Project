@@ -21,4 +21,5 @@ public class AiCaseMaterializationTask {
     private Long lastRetryAt;
     private Integer retryCount;
     private String lastError;
+    private String status;
 }

@@ -66,6 +66,10 @@ aiot:
       llm-queue-capacity: ${AI_LLM_QUEUE_CAPACITY:64}
   events:
     device-status-stream-group: ${AIOT_RULE_EVENTS_DEVICE_STATUS_STREAM_GROUP:aiot-rule-engine-group}
+    telemetry-stream: ${AIOT_EVENTS_TELEMETRY_STREAM:aiot:stream:telemetry}
+    telemetry-dlq-stream: ${AIOT_EVENTS_TELEMETRY_DLQ_STREAM:aiot:stream:telemetry:dlq}
+    telemetry-stream-group: ${AIOT_RULE_EVENTS_TELEMETRY_STREAM_GROUP:aiot-rule-engine-telemetry-group}
+    telemetry-stream-consumer: ${AIOT_RULE_EVENTS_TELEMETRY_STREAM_CONSUMER:aiot-rule-engine-telemetry}
   rule:
     execution:
       # 幂等 TTL 需覆盖 pending-reclaim 重投窗口：max-delivery-count(10) × min-idle-ms(60000ms) = 600s，
@@ -76,6 +80,15 @@ aiot:
         timeout-ms: ${AIOT_RULE_ACTION_WEBHOOK_TIMEOUT_MS:2000}
         # webhook 目标 host 白名单（逗号分隔，忽略大小写）；命中后跳过 SSRF 私网/环回拦截
         allowed-hosts: ${AIOT_RULE_ACTION_WEBHOOK_ALLOWED_HOSTS:}
+      # 通知中心（AC-Notify）：NOTIFY 动作真实外发通道，失败按 max-attempts 重试并写链路审计
+      notify:
+        default-channel: ${AIOT_RULE_ACTION_NOTIFY_DEFAULT_CHANNEL:WECOM}
+        max-attempts: ${AIOT_RULE_ACTION_NOTIFY_MAX_ATTEMPTS:3}
+        retry-backoff-ms: ${AIOT_RULE_ACTION_NOTIFY_RETRY_BACKOFF_MS:500}
+        timeout-ms: ${AIOT_RULE_ACTION_NOTIFY_TIMEOUT_MS:3000}
+        wecom:
+          # 企业微信群机器人 webhook；留空则该通道未启用（安全默认）
+          webhook-url: ${AIOT_RULE_ACTION_NOTIFY_WECOM_WEBHOOK_URL:}
   ops:
     sla-check:
       enabled: ${AIOT_OPS_SLA_CHECK_ENABLED:true}

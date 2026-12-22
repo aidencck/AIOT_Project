@@ -12,4 +12,5 @@ public class ProductResp {
     private Integer nodeType;
     private String thingModelJson;
     private String deviceModelJson;
+    private String thingModelVersion;
 }

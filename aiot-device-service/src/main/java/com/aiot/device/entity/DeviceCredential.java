@@ -26,7 +26,15 @@ public class DeviceCredential {
      */
     private Integer authType;
 
+    /**
+     * 设备密钥：开启落库保护（AC-4.2）时为 {@code enc:v1:} 前缀的 AES-256-GCM 密文，历史行为明文。
+     */
     private String deviceSecret;
+
+    /**
+     * 设备密钥 SHA-256 指纹（Implements [AC-4.2]），用于完整性/审计比对，不可逆。
+     */
+    private String deviceSecretHash;
 
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createTime;

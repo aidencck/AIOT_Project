@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://aiot.edge/contracts/telemetry_property_report.schema.json",
+  "title": "TelemetryPropertyReport",
+  "description": "Implements [D5/W2.3] 物模型属性上报（遥测）契约。设备经 MQTT topic `/sys/{productKey}/{deviceName}/thing/event/property/post` 上报，由 data-parser 解析后写入独立遥测流 `aiot:stream:telemetry` 并落时序表，禁止混入设备状态事件流。",
+  "type": "object",
+  "required": [
+    "eventId",
+    "deviceId",
+    "productKey",
+    "properties",
+    "timestamp"
+  ],
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "description": "遥测上报唯一 ID（幂等键）"
+    },
+    "deviceId": {
+      "type": "string",
+      "description": "设备全局 ID"
+    },
+    "productKey": {
+      "type": "string",
+      "description": "产品 Key"
+    },
+    "deviceName": {
+      "type": "string",
+      "description": "设备名"
+    },
+    "properties": {
+      "type": "object",
+      "description": "物模型属性键值对（key=属性标识符，value=原始值）",
+      "minProperties": 1
+    },
+    "timestamp": {
+      "type": "integer",
+      "description": "上报时间戳（毫秒）"
+    },
+    "traceId": {
+      "type": "string",
+      "description": "链路追踪 ID（元数据）"
+    }
+  }
+}

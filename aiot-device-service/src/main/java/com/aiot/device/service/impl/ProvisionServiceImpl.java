@@ -3,6 +3,7 @@ package com.aiot.device.service.impl;
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.config.RedisUtils;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.security.DeviceSecretCodec;
 import com.aiot.device.dto.DeviceReq;
 import com.aiot.device.dto.DeviceResp;
 import com.aiot.device.dto.ProvisionReq;
@@ -57,6 +58,9 @@ public class ProvisionServiceImpl implements ProvisionService {
 
     @Autowired
     private HomePermissionService homePermissionService;
+
+    @Autowired
+    private DeviceSecretCodec deviceSecretCodec;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -183,7 +187,8 @@ public class ProvisionServiceImpl implements ProvisionService {
             }
             mergeCompatibilityFields(existed, req, deviceName);
             return buildResp(existed.getId(), resolveGlobalDeviceId(existed),
-                    existed.getDeviceSn(), resolveAuthIdentity(existed), loadCredential(existed.getId()).getDeviceSecret());
+                    existed.getDeviceSn(), resolveAuthIdentity(existed),
+                    deviceSecretCodec.reveal(loadCredential(existed.getId()).getDeviceSecret()));
         }
 
         DeviceReq deviceReq = new DeviceReq();
@@ -210,7 +215,7 @@ public class ProvisionServiceImpl implements ProvisionService {
             mergeCompatibilityFields(concurrentDevice, req, deviceName);
             return buildResp(concurrentDevice.getId(), resolveGlobalDeviceId(concurrentDevice),
                     concurrentDevice.getDeviceSn(), resolveAuthIdentity(concurrentDevice),
-                    loadCredential(concurrentDevice.getId()).getDeviceSecret());
+                    deviceSecretCodec.reveal(loadCredential(concurrentDevice.getId()).getDeviceSecret()));
         }
     }
 

@@ -54,6 +54,7 @@ class AiCaseMaterializationTaskRepositoryTest {
                 .queuedAt(1000L)
                 .retryCount(0)
                 .lastError("case_failed")
+                .status("QUEUED")
                 .build();
 
         repository.save(task);
@@ -70,7 +71,8 @@ class AiCaseMaterializationTaskRepositoryTest {
                 eq(1000L),
                 eq(null),
                 eq(0),
-                eq("case_failed")
+                eq("case_failed"),
+                eq("QUEUED")
         );
         verify(hashOperations).delete(anyString(), eq("task-1"));
         verify(hashOperations, never()).put(anyString(), any(), any());

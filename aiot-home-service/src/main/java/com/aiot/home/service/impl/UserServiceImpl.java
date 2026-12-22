@@ -3,6 +3,7 @@ package com.aiot.home.service.impl;
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.security.jwt.AiotJwtService;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.tenant.TenantContext;
 import com.aiot.home.dto.LoginReq;
 import com.aiot.home.dto.LoginResp;
 import com.aiot.home.dto.RegisterReq;
@@ -60,9 +61,10 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "密码错误");
         }
 
-        // 生成 Token
+        // 生成 Token（Implements [D4/W2.4]：token 携带用户所属租户，供下游租户隔离）
         String globalUserId = resolveGlobalUserId(user);
-        String token = jwtService.issueUserToken(user.getId(), globalUserId, user.getPhone());
+        String tenantId = resolveTenantId(user);
+        String token = jwtService.issueUserToken(user.getId(), globalUserId, user.getPhone(), tenantId);
 
         LoginResp resp = new LoginResp();
         resp.setToken(token);
@@ -100,5 +102,11 @@ public class UserServiceImpl implements UserService {
         return user.getGlobalUserId() == null || user.getGlobalUserId().isBlank()
                 ? user.getId()
                 : user.getGlobalUserId();
+    }
+
+    // Implements [D4/W2.4] 解析用户所属租户；无记录时回落默认租户（与 TenantContext.DEFAULT_TENANT 对齐）
+    private String resolveTenantId(User user) {
+        String tenantId = userRepository.selectTenantIdByPhone(user.getPhone());
+        return (tenantId == null || tenantId.isBlank()) ? TenantContext.DEFAULT_TENANT : tenantId;
     }
 }

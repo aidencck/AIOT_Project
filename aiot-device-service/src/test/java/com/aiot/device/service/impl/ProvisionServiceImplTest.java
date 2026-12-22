@@ -3,6 +3,7 @@ package com.aiot.device.service.impl;
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.config.RedisUtils;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.security.DeviceSecretCodec;
 import com.aiot.device.dto.DeviceReq;
 import com.aiot.device.dto.DeviceResp;
 import com.aiot.device.dto.ProvisionReq;
@@ -66,6 +67,7 @@ class ProvisionServiceImplTest {
         ReflectionTestUtils.setField(provisionService, "credentialRepository", credentialRepository);
         ReflectionTestUtils.setField(provisionService, "productRepository", productRepository);
         ReflectionTestUtils.setField(provisionService, "homePermissionService", homePermissionService);
+        ReflectionTestUtils.setField(provisionService, "deviceSecretCodec", new DeviceSecretCodec(""));
         ReflectionTestUtils.setField(provisionService, "objectMapper", new ObjectMapper());
         ReflectionTestUtils.setField(provisionService, "mqttHost", "mqtt.local");
         ReflectionTestUtils.setField(provisionService, "mqttPort", 1883);

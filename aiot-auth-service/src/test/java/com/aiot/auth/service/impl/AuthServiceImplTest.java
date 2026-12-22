@@ -6,7 +6,9 @@ import com.aiot.auth.entity.DeviceCredential;
 import com.aiot.auth.repository.DeviceCredentialRepository;
 import com.aiot.auth.service.AuthMetrics;
 import com.aiot.common.config.RedisUtils;
+import com.aiot.common.security.DeviceSecretCodec;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -36,6 +38,12 @@ class AuthServiceImplTest {
     @InjectMocks
     private AuthServiceImpl authService;
 
+    @BeforeEach
+    void setUp() {
+        // 默认使用明文透传编解码器（未配置密钥的历史行为）
+        ReflectionTestUtils.setField(authService, "deviceSecretCodec", new DeviceSecretCodec(""));
+    }
+
     @Test
     void authenticateDevice_shouldSupportAuthIdentityLookup() {
         EmqxAuthReq req = new EmqxAuthReq();
@@ -50,6 +58,24 @@ class AuthServiceImplTest {
 
         assertTrue(authService.authenticateDevice(req));
         verify(credentialRepository).selectByIdentity("auth-identity-1");
+    }
+
+    @Test
+    void authenticateDevice_shouldDecryptProtectedSecretBeforeSigning() {
+        DeviceSecretCodec codec = new DeviceSecretCodec("unit-test-device-secret-key-0123456789");
+        ReflectionTestUtils.setField(authService, "deviceSecretCodec", codec);
+
+        EmqxAuthReq req = new EmqxAuthReq();
+        req.setClientid("client-1");
+        req.setUsername("auth-identity-1");
+        req.setPassword(signWithHmacSha256("client-1", "secret-1"));
+
+        DeviceCredential credential = new DeviceCredential();
+        credential.setDeviceId("dev-1");
+        credential.setDeviceSecret(codec.protect("secret-1"));
+        when(credentialRepository.selectByIdentity("auth-identity-1")).thenReturn(credential);
+
+        assertTrue(authService.authenticateDevice(req));
     }
 
     @Test

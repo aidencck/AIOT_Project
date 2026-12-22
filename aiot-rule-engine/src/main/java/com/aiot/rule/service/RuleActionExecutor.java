@@ -4,9 +4,13 @@ import com.aiot.common.dto.ai.AiDiagnosisRequest;
 import com.aiot.common.event.DeviceEvent;
 import com.aiot.common.event.DeviceEventType;
 import com.aiot.rule.model.RuleDefinition;
+import com.aiot.rule.notify.NotificationDispatchService;
+import com.aiot.rule.notify.NotificationMessage;
+import com.aiot.rule.notify.NotificationResult;
 import com.aiot.rule.security.WebhookUrlValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -30,6 +34,7 @@ public class RuleActionExecutor {
     private final AiDiagnosisService aiDiagnosisService;
     private final Executor executor;
     private final WebhookUrlValidator webhookUrlValidator;
+    private final NotificationDispatchService notificationDispatchService;
     // 禁用自动重定向，防止 SSRF 通过 3xx 跳转到内网/元数据地址绕过校验
     private final HttpClient httpClient = HttpClient.newBuilder()
             .followRedirects(HttpClient.Redirect.NEVER)
@@ -42,12 +47,14 @@ public class RuleActionExecutor {
                               OpsClosureService opsClosureService,
                               AiDiagnosisService aiDiagnosisService,
                               @Qualifier("applicationTaskExecutor") Executor executor,
-                              WebhookUrlValidator webhookUrlValidator) {
+                              WebhookUrlValidator webhookUrlValidator,
+                              NotificationDispatchService notificationDispatchService) {
         this.objectMapper = objectMapper;
         this.opsClosureService = opsClosureService;
         this.aiDiagnosisService = aiDiagnosisService;
         this.executor = executor;
         this.webhookUrlValidator = webhookUrlValidator;
+        this.notificationDispatchService = notificationDispatchService;
     }
 
     public void execute(RuleDefinition rule, DeviceEvent event) {
@@ -62,6 +69,11 @@ public class RuleActionExecutor {
         }
         if ("AI_DIAGNOSE".equals(actionType)) {
             executeAiDiagnosis(rule, event);
+            return;
+        }
+        // Implements [AC-Notify]：规则命中后经通知中心下发真实通道（短信/企业微信/邮件）
+        if ("NOTIFY".equals(actionType)) {
+            executeNotify(rule, event);
             return;
         }
         executeAlertLog(rule, event);
@@ -108,6 +120,62 @@ public class RuleActionExecutor {
             case DEVICE_PROVISION_FAILED, DEVICE_PROVISION_REJECTED -> "PROVISION_FAILURE";
             default -> null;
         };
+    }
+
+    /**
+     * Implements [AC-Notify]：解析规则动作载荷中的通知参数（channel/title/content），
+     * 经通知中心分发；分发器内置失败重试与链路审计，此处仅记录最终结果并输出可观测日志。
+     */
+    private void executeNotify(RuleDefinition rule, DeviceEvent event) {
+        NotificationMessage message = buildNotificationMessage(rule, event);
+        NotificationResult result = notificationDispatchService.dispatch(message);
+        if (result.isSuccess()) {
+            log.info("Rule action NOTIFY success, ruleId={}, eventId={}, channel={}, attempts={}",
+                    rule.getRuleId(), event.getEventId(), result.getChannel(), result.getAttempts());
+        } else {
+            log.warn("Rule action NOTIFY failed, ruleId={}, eventId={}, channel={}, attempts={}, error={}",
+                    rule.getRuleId(), event.getEventId(), result.getChannel(), result.getAttempts(), result.getErrorMessage());
+        }
+    }
+
+    private NotificationMessage buildNotificationMessage(RuleDefinition rule, DeviceEvent event) {
+        String channel = null;
+        String title = null;
+        String content = null;
+        String rawPayload = rule.getActionPayload();
+        if (StringUtils.hasText(rawPayload)) {
+            String payload = rawPayload.trim();
+            if (payload.startsWith("{")) {
+                try {
+                    Map<?, ?> map = objectMapper.readValue(payload, Map.class);
+                    channel = asText(map.get("channel"));
+                    title = asText(map.get("title"));
+                    content = asText(map.get("content"));
+                } catch (Exception e) {
+                    log.warn("Rule NOTIFY 载荷解析失败，使用事件兜底内容, ruleId={}", rule.getRuleId());
+                }
+            } else {
+                content = payload;
+            }
+        }
+        if (!StringUtils.hasText(content)) {
+            content = "规则命中告警: ruleId=" + rule.getRuleId()
+                    + ", eventType=" + event.getEventType()
+                    + ", deviceId=" + event.getDeviceId();
+        }
+        return NotificationMessage.builder()
+                .channel(channel)
+                .title(title == null ? "AIoT 规则告警" : title)
+                .content(content)
+                .ruleId(rule.getRuleId())
+                .eventId(event.getEventId())
+                .deviceId(event.getDeviceId())
+                .traceId(MDC.get("traceId"))
+                .build();
+    }
+
+    private String asText(Object value) {
+        return value == null ? null : String.valueOf(value);
     }
 
     private void executeWebhook(RuleDefinition rule, DeviceEvent event) {

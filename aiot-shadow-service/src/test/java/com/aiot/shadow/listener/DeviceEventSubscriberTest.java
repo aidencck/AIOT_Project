@@ -97,6 +97,29 @@ class DeviceEventSubscriberTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void onMessage_shouldRemoveShadowAuditWhenDeviceDeleted() throws Exception {
+        MapRecord<String, String, String> record = mock(MapRecord.class);
+        when(record.getId()).thenReturn(RecordId.of("4-0"));
+        when(record.getStream()).thenReturn("aiot:stream:device-event");
+        DeviceEvent event = DeviceEvent.builder()
+                .eventId("evt-del")
+                .eventType(DeviceEventType.DEVICE_DELETED)
+                .deviceId("d-del")
+                .timestamp(System.currentTimeMillis())
+                .payload(Map.of("deviceId", "d-del-legacy", "globalDeviceId", "d-del"))
+                .build();
+        when(record.getValue()).thenReturn(Map.of("payload", objectMapper.writeValueAsString(event)));
+
+        subscriber.onMessage(record);
+
+        verify(stringRedisTemplate).delete("aiot:shadow:audit:d-del");
+        verify(stringRedisTemplate).delete("aiot:shadow:audit:d-del-legacy");
+        verify(hashOperations, never()).put(any(), any(), any());
+        verify(streamOperations).acknowledge("aiot:stream:device-event", "aiot-shadow-service-group", RecordId.of("4-0"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void onMessage_shouldPublishDlqAndAckWhenPayloadInvalid() {
         MapRecord<String, String, String> record = mock(MapRecord.class);
         when(record.getId()).thenReturn(RecordId.of("2-0"));

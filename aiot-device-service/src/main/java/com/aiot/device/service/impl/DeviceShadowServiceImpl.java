@@ -10,6 +10,7 @@ import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+@Slf4j
 @Service
 public class DeviceShadowServiceImpl implements DeviceShadowService {
 
@@ -97,6 +99,27 @@ public class DeviceShadowServiceImpl implements DeviceShadowService {
         String shadowDeviceId = resolveShadowDeviceId(device);
         Long version = applyShadowUpdateLua(shadowDeviceId, SHADOW_DESIRED, desired, expectedVersion);
         publishShadowEvent(shadowDeviceId, DeviceEventType.SHADOW_DESIRED_UPDATED, version, desired);
+        // Implements [AC-5.2]：desired 写入成功后计算与 reported 的 Delta，并经事件总线异步下发指令
+        dispatchDesiredDelta(shadowDeviceId, device.getId(), version);
+    }
+
+    /**
+     * Implements [AC-5.2]：当 desired 与 reported 存在差异时，将 Delta 封装为下行指令事件
+     * （{@link DeviceEventType#SHADOW_COMMAND_DISPATCH}）经统一设备事件总线异步发布，
+     * 由下游适配层转译为对真实物理设备的 MQTT 下发；无差异时不产生下发，避免无效唤醒。
+     */
+    private void dispatchDesiredDelta(String shadowDeviceId, String legacyDeviceId, Long version) {
+        Map<Object, Object> reported = loadShadowEntries("shadow:reported", shadowDeviceId, legacyDeviceId);
+        Map<Object, Object> desired = loadShadowEntries("shadow:desired", shadowDeviceId, legacyDeviceId);
+        Map<String, Object> delta = computeDesiredDelta(desired, reported);
+        if (delta.isEmpty()) {
+            log.debug("Shadow desired matches reported, skip downlink dispatch, deviceId={}, version={}",
+                    shadowDeviceId, version);
+            return;
+        }
+        log.info("Shadow desired delta computed, dispatch downlink command, deviceId={}, version={}, deltaKeys={}",
+                shadowDeviceId, version, delta.keySet());
+        publishShadowEvent(shadowDeviceId, DeviceEventType.SHADOW_COMMAND_DISPATCH, version, delta);
     }
 
     @Override

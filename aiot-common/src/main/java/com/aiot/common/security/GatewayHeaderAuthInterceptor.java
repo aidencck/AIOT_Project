@@ -3,6 +3,7 @@ package com.aiot.common.security;
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
 import com.aiot.common.security.jwt.AiotJwtService;
+import com.aiot.common.tenant.TenantContext;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,6 +27,7 @@ public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
     private static final String USER_ID_HEADER = "X-User-Id";
     private static final String GLOBAL_USER_ID_HEADER = "X-Global-User-Id";
     private static final String USER_PHONE_HEADER = "X-User-Phone";
+    private static final String TENANT_ID_HEADER = TenantContext.HEADER;
     private static final String INTERNAL_TOKEN_HEADER = "X-Internal-Token";
     private static final String AUTHORIZATION_HEADER = "Authorization";
 
@@ -56,13 +58,17 @@ public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
         }
 
         String phone = request.getHeader(USER_PHONE_HEADER);
-        RequestUserContext.set(buildUserInfo(userId, request.getHeader(GLOBAL_USER_ID_HEADER), phone));
+        String tenantId = request.getHeader(TENANT_ID_HEADER);
+        RequestUserContext.set(buildUserInfo(userId, request.getHeader(GLOBAL_USER_ID_HEADER), phone, tenantId));
+        setTenantContext(tenantId);
         return true;
     }
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         RequestUserContext.remove();
+        // Implements [D4/W2.4]：请求结束同时清理租户上下文，防止线程池串租户
+        TenantContext.clear();
     }
 
     private void validateInternalToken(HttpServletRequest request) {
@@ -87,7 +93,9 @@ public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
             return;
         }
         String phone = request.getHeader(USER_PHONE_HEADER);
-        RequestUserContext.set(buildUserInfo(userId, request.getHeader(GLOBAL_USER_ID_HEADER), phone));
+        String tenantId = request.getHeader(TENANT_ID_HEADER);
+        RequestUserContext.set(buildUserInfo(userId, request.getHeader(GLOBAL_USER_ID_HEADER), phone, tenantId));
+        setTenantContext(tenantId);
     }
 
     private boolean tryBindUserContextFromJwt(HttpServletRequest request) {
@@ -99,19 +107,30 @@ public class GatewayHeaderAuthInterceptor implements HandlerInterceptor {
             return false;
         }
         Claims claims = jwtService.verify(authorizationHeader.substring(7).trim());
+        String tenantId = claims.get("tenant_id", String.class);
         RequestUserContext.set(buildUserInfo(
                 claims.getSubject(),
                 claims.get("global_user_id", String.class),
-                claims.get("phone", String.class)
+                claims.get("phone", String.class),
+                tenantId
         ));
+        setTenantContext(tenantId);
         return true;
     }
 
-    private RequestUserContext.UserInfo buildUserInfo(String userId, String globalUserId, String phone) {
+    /** 仅在租户非空时绑定租户上下文，保持「无租户=旁路」语义。 */
+    private void setTenantContext(String tenantId) {
+        if (StringUtils.hasText(tenantId)) {
+            TenantContext.set(tenantId);
+        }
+    }
+
+    private RequestUserContext.UserInfo buildUserInfo(String userId, String globalUserId, String phone, String tenantId) {
         return new RequestUserContext.UserInfo(
                 userId,
                 StringUtils.hasText(globalUserId) ? globalUserId : userId,
-                phone
+                phone,
+                tenantId
         );
     }
 }

@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,11 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class AiDiagnosisService {
+
+    // Implements [P0-5] 案例物化重试上限: 达到后置终态 DEAD, 阻断无限重排
+    private static final int MAX_RETRY_COUNT = 5;
+    private static final String TASK_STATUS_QUEUED = "QUEUED";
+    private static final String TASK_STATUS_DEAD = "DEAD";
 
     private final AiContextProvider aiContextProvider;
     private final KnowledgeSearchClient knowledgeSearchClient;
@@ -99,7 +105,8 @@ public class AiDiagnosisService {
         AiRuntimeContext context = contextPayload == null ? null : contextPayload.getRuntimeContext();
         List<AiCaseRecord> cases = caseRecordRepository.findBySceneType(sceneType, 3);
 
-        String diagnosisId = UUID.randomUUID().toString();
+        // Implements [P0-2] 确定性幂等键: 有 eventId 时按 (sceneType,eventId) 派生, 否则随机
+        String diagnosisId = resolveDiagnosisId(sceneType, request.getEventId());
         String promptVersion = promptRegistry.getDiagnosisPromptVersion(sceneType);
 
         // 请求线程立即返回确定性兜底，LLM 推理转后台回填，避免 20s+ 同步推理钳制吞吐。
@@ -226,12 +233,22 @@ public class AiDiagnosisService {
         if (diagnosis == null) {
             diagnosis = new AiDiagnosisResponse();
         }
-        String diagnosisId = StringUtils.hasText(diagnosis.getDiagnosisId())
-                ? diagnosis.getDiagnosisId()
-                : UUID.randomUUID().toString();
         String sceneType = normalize(StringUtils.hasText(request.getSceneType())
                 ? request.getSceneType()
                 : diagnosis.getSceneType());
+        // Implements [P0-3] 幂等查重: 相同 (event_id, scene_type) 已入库则返回既有诊断, 不重复 insert
+        if (StringUtils.hasText(request.getEventId())) {
+            AiDiagnosisRecord existing = diagnosisRecordRepository.findByEventIdAndSceneType(request.getEventId(), sceneType);
+            if (existing != null) {
+                AiDiagnosisResponse existingResponse = fromDiagnosisJson(existing.getDiagnosisResult());
+                if (existingResponse != null) {
+                    return existingResponse;
+                }
+            }
+        }
+        String diagnosisId = StringUtils.hasText(diagnosis.getDiagnosisId())
+                ? diagnosis.getDiagnosisId()
+                : resolveDiagnosisId(sceneType, request.getEventId());
         if (!StringUtils.hasText(diagnosis.getSource())) {
             diagnosis.setSource("edge-agent");
         }
@@ -304,7 +321,21 @@ public class AiDiagnosisService {
                     .message("diagnosis record not found")
                     .build();
         }
-        String feedbackId = UUID.randomUUID().toString();
+        // Implements [P0-4] 确定性幂等键 + 幂等查重: 同 (diagnosis_id, operator_id) 返回既有反馈, 不重复 insert
+        String feedbackId = deterministicId(request.getDiagnosisId() + ":" + (request.getOperatorId() == null ? "" : request.getOperatorId()));
+        AiFeedbackRecord existingFeedback = feedbackRecordRepository.findByDiagnosisIdAndOperatorId(request.getDiagnosisId(), request.getOperatorId());
+        if (existingFeedback != null) {
+            return AiFeedbackResponse.builder()
+                    .accepted(Boolean.TRUE)
+                    .diagnosisId(request.getDiagnosisId())
+                    .feedbackId(existingFeedback.getFeedbackId())
+                    .feedbackSaved(Boolean.TRUE)
+                    .caseRequested(Boolean.FALSE)
+                    .caseSaved(Boolean.FALSE)
+                    .caseStatus("DUPLICATE_FEEDBACK")
+                    .message("duplicate feedback ignored (idempotent)")
+                    .build();
+        }
         feedbackRecordRepository.save(AiFeedbackRecord.builder()
                 .feedbackId(feedbackId)
                 .diagnosisId(request.getDiagnosisId())
@@ -535,19 +566,45 @@ public class AiDiagnosisService {
                 .lastRetryAt(null)
                 .retryCount(0)
                 .lastError("case_materialization_failed")
+                .status(TASK_STATUS_QUEUED)
                 .build();
         aiCaseMaterializationTaskRepository.save(task);
         return task;
     }
 
+    // Implements [P0-5] 重试上限保护: 达上限置终态 DEAD 且不再递增/重排, 否则保持原重排逻辑(retryCount+1)
     private AiCaseMaterializationTask requeueCaseTask(AiCaseMaterializationTask task, String errorMessage) {
+        int currentRetryCount = task.getRetryCount() == null ? 0 : task.getRetryCount();
+        if (currentRetryCount >= MAX_RETRY_COUNT) {
+            AiCaseMaterializationTask dead = task.toBuilder()
+                    .lastRetryAt(System.currentTimeMillis())
+                    .lastError(trimMessage(errorMessage))
+                    .status(TASK_STATUS_DEAD)
+                    .build();
+            aiCaseMaterializationTaskRepository.save(dead);
+            log.warn("案例物化重试达上限, 置终态 DEAD 不再重排, taskId={}, retryCount={}", task.getTaskId(), currentRetryCount);
+            return dead;
+        }
         AiCaseMaterializationTask updated = task.toBuilder()
                 .lastRetryAt(System.currentTimeMillis())
-                .retryCount((task.getRetryCount() == null ? 0 : task.getRetryCount()) + 1)
+                .retryCount(currentRetryCount + 1)
                 .lastError(trimMessage(errorMessage))
+                .status(TASK_STATUS_QUEUED)
                 .build();
         aiCaseMaterializationTaskRepository.save(updated);
         return updated;
+    }
+
+    // Implements [P0-2] 有非空 eventId 时按 (sceneType:eventId) 派生确定性 UUID, 否则退化为随机 UUID(兼容直连诊断)
+    private String resolveDiagnosisId(String sceneType, String eventId) {
+        if (StringUtils.hasText(eventId)) {
+            return deterministicId(sceneType + ":" + eventId);
+        }
+        return UUID.randomUUID().toString();
+    }
+
+    private String deterministicId(String source) {
+        return UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     private String resolveCaseResolution(AiFeedbackRequest request, AiDiagnosisResponse diagnosisResponse) {
