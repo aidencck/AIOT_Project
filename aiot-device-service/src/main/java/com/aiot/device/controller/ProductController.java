@@ -50,16 +50,20 @@ public class ProductController {
         return productService.createProduct(req);
     }
 
-    @Operation(summary = "查询产品列表", description = "查询全部产品列表")
+    @Operation(summary = "查询产品列表", description = "查询全部产品列表，仅平台管理员")
     @ApiResponse(responseCode = "200", description = "成功")
+    @ApiResponse(responseCode = "403", description = "非平台管理员")
+    @RequirePlatformRole
     @GetMapping
     public List<ProductResp> listProducts() {
         return productService.listProducts();
     }
 
-    @Operation(summary = "获取产品详情", description = "根据产品 Key 查询产品详情")
+    @Operation(summary = "获取产品详情", description = "根据产品 Key 查询产品详情，仅平台管理员")
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "404", description = "产品不存在")
+    @ApiResponse(responseCode = "403", description = "非平台管理员")
+    @RequirePlatformRole
     @GetMapping("/{productKey}")
     public ProductResp getProduct(@Parameter(description = "产品 Key") @PathVariable @NotBlank(message = "productKey 不能为空") String productKey) {
         return productService.getProductByKey(productKey);

@@ -17,6 +17,17 @@ bash scripts/check_vibe_gates.sh --skip-snapshot --skip-baseline
 echo "Running product capability closure gate..."
 bash scripts/check_capability_closure.sh
 
+# 用户任务/旅程闭环门禁：本地最早拦截「用户任务入口↔证据↔状态↔覆盖」与「角色端到端旅程
+# 阶段↔任务∧能力↔验收」漂移（与 CI 的 user-task/user-journey-closure-guard 同口径）
+echo "Running user task closure gate..."
+bash scripts/check_user_task_closure.sh
+echo "Running user journey closure gate..."
+bash scripts/check_user_journey_closure.sh
+
+# 商业化计量与计费门禁：本地最早拦截「计量底座/计费定价/账单端点」回退
+echo "Running commercial metering gate..."
+bash scripts/check_metering.sh
+
 # 安全回归门禁：本地拦截静态管理页 XSS 转义回退（known-risks.md S3）
 echo "Running static admin XSS gate..."
 bash scripts/check_xss_static.sh

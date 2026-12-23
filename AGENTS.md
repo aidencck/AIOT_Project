@@ -55,7 +55,7 @@
 ### 0.4 三视图收敛 + 角色视角（产品 / 技术 / 架构共享同一门禁闭环）
 
 - **定方向**（系统论）：定边界与杠杆 → 只改 SSOT 与责任单元。**建机制**（控制论）：每阈值须「传感器 + 比较器 + 执行器 + 失效判据」四件套。**卡结果**（信息论）：口径单源可校验，模糊噪声归零。**共用验收** = `check_vibe_gates.sh` + `check_vibe_l5.sh` + `vibe_metrics.sh --assert` 三条全绿。
-- **产品总监**：能力/用户任务闭环与商业计量 → 首读 `.agents/product-strategy.md`·`capability-register.json`·`user-task-register.json` → 判据 `check_capability_closure.sh`·`check_user_task_closure.sh`（closed⟺声明∧证据∧入口）。
+- **产品总监**：能力/用户任务/用户旅程闭环与商业计量 → 首读 `.agents/product-strategy.md`·`capability-register.json`·`user-task-register.json`·`user-journey-register.json` → 判据 `check_capability_closure.sh`·`check_user_task_closure.sh`·`check_user_journey_closure.sh`（closed⟺声明∧证据∧入口）。
 - **技术总监**：交付门禁/发布回滚/可观测与成本 → 首读 §6 Gate 表·`check_vibe_l5.sh`·`vibe_metrics.sh` → 判据 G0–G7 全绿 + `vibe_metrics --assert` 防劣化。
 - **架构师**：边界可剥离/分层/契约/ADR → 首读 `services.json`·`edge/contracts/*.schema.json`·`docs/adr/*` → 判据 `check_layering.sh`·`check_spec_review_gate.sh`·`check_adr_gate.sh`。
 
@@ -131,7 +131,7 @@
 | 资产 | 定位 | 守护门禁 | 度量字段 |
 |---|---|---|---|
 | `mcp_Memory` · `mcp_Sequential_Thinking` · `mcp_GitHub` | 记忆 / 顺序思考 / 仓库协作 | `check_trae_baseline.sh` L3：场景目录 + `SERVER_METADATA.json` + `tools/*.json` | 四子系统 64/64 |
-| `scripts/check_*.sh`（28 门禁/巡检） | 机械锚点本体（比较器 / 执行器） | `check_gate_selftest.sh`（否证实跑）+ `check_gate_first.sh` | 否证 12/12 |
+| `scripts/check_*.sh`（29 门禁/巡检） | 机械锚点本体（比较器 / 执行器） | `check_gate_selftest.sh`（否证实跑）+ `check_gate_first.sh` | 否证 13/13 |
 | `scripts/gen_*.sh` · `gen_topology.py` · `gen_api_manifest.py` · `perf/assert_perf_gate.py` | SSOT 生成器 + 断言本体（拓扑 / 快照 / API manifest / 性能判据） | `gen_topology.py --check` · `gen_api_manifest.py --check` + 快照可重生成 + G7 性能 `status=passed` | — |
 | `check_vibe_l5.sh` · `vibe_metrics.sh` | 顶层裁决（L5 判据 / 防劣化） | 自跑常绿 + CI 接线（`check_vibe_l5.sh` P9） | `governance_landing_ratio` |
 | `edge/contracts/*.schema.json` | 事件/DTO 契约（边界类） | `schema-validator` + `check_spec_review_gate.sh`（边界 glob） | `SPEC_REVIEW_COVER` |
@@ -177,10 +177,11 @@
 | 端口 | `scripts/lib/services.json`（AIOT-GEN 生成，禁手改） |
 | 产品能力/任务勾选 | `.trae/governance/capability-register.json` + `docs/PROJECT_STATUS.md` + `docs/wiki/capability-matrix.md`（`check_capability_closure.sh` 判漂移） |
 | 用户任务 | `.trae/governance/user-task-register.json`（`check_user_task_closure.sh` 判漂移：entry 可达 ∧ evidence 可达 ∧ must_have 能力锚定 ∧ 非内部端点全覆盖） |
+| 用户旅程 | `.trae/governance/user-journey-register.json`（`check_user_journey_closure.sh` 判漂移：阶段任务/能力引用可达 ∧ 阶段级验收可度量 ∧ 非 frozen 任务全覆盖 ∧ 阶段状态自洽） |
 
 ## 9. 治理门禁自检
 
-> 全量确定性门禁 = `scripts/check_*.sh` 共 28 个；下为编排必跑集（按域分组，组内以 `;` 串联、各自独立执行），其余按变更域触发（见 `.trae/checklists/GATE_FIRST.md`）。
+> 全量确定性门禁 = `scripts/check_*.sh` 共 29 个；下为编排必跑集（按域分组，组内以 `;` 串联、各自独立执行），其余按变更域触发（见 `.trae/checklists/GATE_FIRST.md`）。
 
 ```bash
 bash scripts/check_trae_baseline.sh; bash scripts/check_vibe_gates.sh; bash scripts/check_vibe_gates.sh --require-fresh   # 基线/根规则/模糊/快照

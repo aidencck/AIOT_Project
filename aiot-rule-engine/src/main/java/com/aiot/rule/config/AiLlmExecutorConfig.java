@@ -2,7 +2,6 @@ package com.aiot.rule.config;
 
 import com.aiot.common.concurrent.MdcTaskDecorator;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.task.TaskExecutorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -20,8 +19,11 @@ import java.util.concurrent.ThreadPoolExecutor;
 public class AiLlmExecutorConfig {
 
     @Bean(name = "applicationTaskExecutor")
-    public ThreadPoolTaskExecutor applicationTaskExecutor(TaskExecutorBuilder builder) {
-        return builder.taskDecorator(new MdcTaskDecorator()).build();
+    public ThreadPoolTaskExecutor applicationTaskExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setTaskDecorator(new MdcTaskDecorator());
+        executor.initialize();
+        return executor;
     }
 
     /**

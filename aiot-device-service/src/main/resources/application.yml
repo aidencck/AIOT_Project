@@ -58,13 +58,25 @@ aiot:
     telemetry-stream-group: ${AIOT_DEVICE_EVENTS_TELEMETRY_STREAM_GROUP:aiot-device-service-telemetry-group}
     telemetry-stream-consumer: ${AIOT_DEVICE_EVENTS_TELEMETRY_STREAM_CONSUMER:aiot-device-service-telemetry}
   device-status-buffer:
+    # Implements [P0-E]：flush 周期。容量换算：1,000,000 设备 @1 条/分钟 = 16667 QPS。
     flush-interval-ms: ${AIOT_DEVICE_STATUS_BUFFER_FLUSH_INTERVAL_MS:1000}
-    max-batch-size: ${AIOT_DEVICE_STATUS_BUFFER_MAX_BATCH_SIZE:500}
+    # Implements [P0-E]：单次 flush 最大条数。batch 20000 / 1s = 20000 QPS ≥ 16667 QPS，单实例覆盖目标
+    # （原默认 500 → 500 QPS，缺口 33x，已消除）。
+    max-batch-size: ${AIOT_DEVICE_STATUS_BUFFER_MAX_BATCH_SIZE:20000}
+    # Implements [P0-E]：按 status 分组刷盘的有界线程池并发度；默认 4，可按 CPU 核数与 Hikari 连接池（maximum-pool-size=8）调优。
+    flush-concurrency: ${AIOT_DEVICE_STATUS_BUFFER_FLUSH_CONCURRENCY:4}
   device:
     command:
       # Implements [D1/W2.2]：指令超时判定与扫描周期
       timeout-ms: ${AIOT_DEVICE_COMMAND_TIMEOUT_MS:60000}
       timeout-scan-ms: ${AIOT_DEVICE_COMMAND_TIMEOUT_SCAN_MS:60000}
+  # Implements [T1] 计费定价与账单结算（零 DDL）：单价映射 + 币种（均为非敏感配置，密钥不落仓库）
+  billing:
+    currency: ${AIOT_BILLING_CURRENCY:CNY}
+    # metricKey → 单价（每单位价格）。缺省=无价，该 metric 计 0 并打日志（不抛未捕获异常）。
+    unit-price:
+      device.online.count: ${AIOT_BILLING_UNIT_PRICE_DEVICE_ONLINE_COUNT:0.01}
+      ai.diagnosis.count: ${AIOT_BILLING_UNIT_PRICE_AI_DIAGNOSIS_COUNT:0.50}
 
 mybatis-plus:
   mapper-locations: classpath*:/mapper/**/*.xml

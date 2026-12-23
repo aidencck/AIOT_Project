@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -129,6 +130,11 @@ def main(argv: list[str] | None = None) -> None:
         allow_missing_backfill=args.allow_missing_backfill,
     )
     if not report["gatePassed"]:
+        failed = [name for name, passed in report["checks"].items() if not passed]
+        print(
+            f"migration gate FAILED for scene={report['scene']}: {', '.join(failed)}",
+            file=sys.stderr,
+        )
         raise SystemExit(1)
 
 

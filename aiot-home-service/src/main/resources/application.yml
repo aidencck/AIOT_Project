@@ -45,3 +45,7 @@ aiot:
       entries: "aiot.internal.token:24,aiot.security.jwt.secret:32"
     jwt:
       expiration: 86400000 # 24 hours
+  compliance:
+    # Implements [P0-D] 数据驻留区域标识（GDPR/PIPL 数据本地化）；默认 'cn'，出海部署按区域覆盖（如 eu/us）
+    data-residency:
+      region: ${AIOT_DATA_RESIDENCY_REGION:cn}

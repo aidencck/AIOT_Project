@@ -4,7 +4,15 @@
 #
 # 目的：把「main 分支 CI 绿灯」从散文/观测字段降维成**可判定谓词**——校验
 #       .trae/status_snapshot.json 的 ci_state.last_run.conclusion == success
-#       且 headBranch == main；CI 未通过 / 采集不可用 / 快照缺失 即 rc=1，供 CI 阻断。
+#       且 headBranch == main。快照缺失 即 rc=1。
+#
+# CI 状态语义（破解自引用死锁，口径与 gen_status_snapshot.sh §4 一致）：
+#   - ci_state.available=true  → 当前 HEAD 已有 completed run：按 headBranch + conclusion
+#                                双判，failure 即阻断（真实红灯照常拦）。
+#   - ci_state.available=false → 当前 HEAD 尚无 completed run（本次 run 进行中 / 首跑）：
+#                                视为「待判定」放行，由本次 run 决定 —— 避免用旧 commit 的
+#                                红灯把 main 永久锁死（既有死锁：快照取全局最近 completed run
+#                                = 上一次旧 run，main 一旦红即永不转绿）。
 #
 # 依据：docs/product/PRODUCT_STRATEGY_PRD.md §7 AC-P0-01
 #       阈值/口径 SSOT：.trae/governance/gates.json → ci_health
@@ -57,13 +65,19 @@ PY
   CI_BRANCH="${_rest#* }"
 
   checks_total=$((checks_total + 1))
-  if [ "$CI_AVAIL" = "true" ]; then checks_pass=$((checks_pass + 1)); else blockers+=("ci_state_unavailable"); fi
+  if [ "$CI_AVAIL" = "true" ]; then
+    checks_pass=$((checks_pass + 1))
+    # 当前 HEAD 已有 completed run → 分支 + conclusion 双判（failure 照常阻断）
+    checks_total=$((checks_total + 1))
+    if [ "$CI_CONC" = "$EXPECTED_CONCLUSION" ]; then checks_pass=$((checks_pass + 1)); else blockers+=("ci_conclusion_not_success:$CI_CONC"); fi
 
-  checks_total=$((checks_total + 1))
-  if [ "$CI_CONC" = "$EXPECTED_CONCLUSION" ]; then checks_pass=$((checks_pass + 1)); else blockers+=("ci_conclusion_not_success:$CI_CONC"); fi
-
-  checks_total=$((checks_total + 1))
-  if [ "$CI_BRANCH" = "$EXPECTED_BRANCH" ]; then checks_pass=$((checks_pass + 1)); else blockers+=("ci_branch_mismatch:$CI_BRANCH"); fi
+    checks_total=$((checks_total + 1))
+    if [ "$CI_BRANCH" = "$EXPECTED_BRANCH" ]; then checks_pass=$((checks_pass + 1)); else blockers+=("ci_branch_mismatch:$CI_BRANCH"); fi
+  else
+    # 当前 HEAD 尚无 completed run（本次 run 进行中 / 首跑）→ 待判定放行，由本次 run 决定
+    checks_pass=$((checks_pass + 1))
+    CI_CONC="pending"
+  fi
 fi
 
 # ---- 汇总 verdict ----

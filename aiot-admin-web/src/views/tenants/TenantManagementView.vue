@@ -5,6 +5,7 @@ import {
   createTenant,
   deleteTenant,
   getTenant,
+  getTenantBilling,
   getTenantMembers,
   getTenants,
   removeTenantMember,
@@ -15,7 +16,7 @@ import {
 } from '@/api/tenants';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/utils/error';
-import type { TenantMemberResp, TenantResp } from '@/types/tenants';
+import type { TenantBillingResp, TenantMemberResp, TenantResp } from '@/types/tenants';
 
 interface MemberForm {
   userId: string;
@@ -54,6 +55,41 @@ const memberForm = reactive<MemberForm>({
   userId: '',
   role: 3
 });
+
+// 商业化计费/用量：默认账期取当前月 YYYY-MM
+function currentPeriod() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+const billingForm = reactive({
+  tenantId: '',
+  period: currentPeriod()
+});
+const billingLoading = ref(false);
+const billing = ref<TenantBillingResp | null>(null);
+
+async function queryBilling() {
+  const tenantId = billingForm.tenantId.trim();
+  const period = billingForm.period.trim();
+  if (!tenantId) {
+    setMessage('请填写租户ID', 'error');
+    return;
+  }
+  if (!/^\d{4}-\d{2}$/.test(period)) {
+    setMessage('账期格式应为 YYYY-MM', 'error');
+    return;
+  }
+  billingLoading.value = true;
+  try {
+    billing.value = await getTenantBilling(tenantId, period);
+  } catch (error) {
+    billing.value = null;
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    billingLoading.value = false;
+  }
+}
 
 // 1 OWNER 2 ADMIN 3 MEMBER
 function roleLabel(role?: number) {
@@ -198,6 +234,8 @@ async function switchCurrentTenant(tenant: TenantResp) {
 
 async function openDetail(tenantId: string) {
   detailId.value = tenantId;
+  // 复用列表选中租户作为账单查询目标
+  billingForm.tenantId = tenantId;
   detailLoading.value = true;
   try {
     detail.value = await getTenant(tenantId);
@@ -375,6 +413,48 @@ onMounted(() => {
         </tbody>
       </table>
       <p class="table-footer">共 {{ tenants.length }} 个租户</p>
+    </article>
+
+    <!-- 商业化计费/用量：GET /api/v1/tenants/{tenantId}/billing?period=YYYY-MM -->
+    <article class="panel">
+      <h4>用量与账单</h4>
+      <div class="filter-row">
+        <input v-model="billingForm.tenantId" class="admin-input" placeholder="租户ID（查询账单）" />
+        <input v-model="billingForm.period" class="admin-input" placeholder="账期（YYYY-MM）" />
+        <button class="admin-button" :disabled="billingLoading" @click="queryBilling">
+          {{ billingLoading ? '查询中...' : '查询账单' }}
+        </button>
+        <small class="table-footer">GET /api/v1/tenants/{tenantId}/billing?period=YYYY-MM</small>
+      </div>
+
+      <p v-if="billingLoading" class="table-footer">账单加载中...</p>
+      <template v-else-if="billing">
+        <table class="admin-table">
+          <thead>
+            <tr>
+              <th>指标</th>
+              <th>用量</th>
+              <th>单价</th>
+              <th>金额</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in billing.items" :key="item.metricKey">
+              <td>{{ item.metricKey }}</td>
+              <td>{{ item.quantity }}</td>
+              <td>{{ item.unitPrice }}</td>
+              <td>{{ item.amount }}</td>
+            </tr>
+            <tr v-if="!billing.items || billing.items.length === 0">
+              <td colspan="4">暂无用量数据</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="table-footer">
+          账期 {{ billing.period }} · 币种 {{ billing.currency }} · 合计 {{ billing.totalAmount }}
+        </p>
+      </template>
+      <p v-else class="table-footer">请输入租户ID与账期后查询用量账单。</p>
     </article>
 
     <!-- ACC-13/14/15/16：租户详情 · 成员列表 · 增删成员 · 变更角色 -->

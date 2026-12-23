@@ -32,6 +32,9 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -101,7 +104,7 @@ public class ProvisionServiceImpl implements ProvisionService {
         ProvisionTokenPayload payload = new ProvisionTokenPayload(homeId, productKey, normalizedDeviceSn, normalizedDeviceName);
         redisUtils.set(redisKey, toJson(payload), tokenTtlSeconds, TimeUnit.SECONDS);
         log.info("Provision token issued, auditId={}, homeId={}, productKey={}, deviceSn={}, deviceName={}, tokenKey={}, ttlSeconds={}",
-                auditId, homeId, productKey, normalizedDeviceSn, normalizedDeviceName, redisKey, tokenTtlSeconds);
+                auditId, homeId, productKey, normalizedDeviceSn, normalizedDeviceName, maskToken(redisKey), tokenTtlSeconds);
         return token;
     }
 
@@ -114,7 +117,7 @@ public class ProvisionServiceImpl implements ProvisionService {
         String redisKey = redisUtils.buildKey("device", "provision", req.getProvisionToken());
         Object tokenPayloadObj = redisUtils.getAndDelete(redisKey);
         if (tokenPayloadObj == null) {
-            log.warn("Provision token invalid, auditId={}, tokenKey={}", auditId, redisKey);
+            log.warn("Provision token invalid, auditId={}, tokenKey={}", auditId, maskToken(redisKey));
             publishProvisionEvent(DeviceEventType.DEVICE_PROVISION_REJECTED, null, null, req,
                     auditId, ResultCode.PROVISION_TOKEN_INVALID.getCode(), "配网 Token 无效或已过期");
             throw new BusinessException(ResultCode.PROVISION_TOKEN_INVALID, "配网 Token 无效或已过期");
@@ -478,5 +481,28 @@ public class ProvisionServiceImpl implements ProvisionService {
     }
 
     private record ProvisionTokenPayload(String homeId, String productKey, String deviceSn, String deviceName) {
+    }
+
+    private static final char[] HEX = "0123456789abcdef".toCharArray();
+
+    /**
+     * 日志脱敏（H3）：对含配网 Token 的敏感串计算 SHA-256 指纹（前 8 位 hex）后回传给日志。
+     *
+     * <p>仅保留可跨日志关联的稳定指纹，绝不返回原文，避免 Redis Key（含完整 Token）被落盘泄露。</p>
+     */
+    private static String maskToken(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return "****";
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
+            StringBuilder fingerprint = new StringBuilder(8);
+            for (int i = 0; i < 4; i++) {
+                fingerprint.append(HEX[(digest[i] >> 4) & 0xF]).append(HEX[digest[i] & 0xF]);
+            }
+            return fingerprint.toString();
+        } catch (NoSuchAlgorithmException e) {
+            return "****";
+        }
     }
 }

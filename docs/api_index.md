@@ -5,7 +5,7 @@
 本索引由 `scripts/gen_api_manifest.py` 从各服务 Controller 源（`**/src/main/java/**/controller/*Controller.java`）派生，
 是 API 契约的**全端点视图**，供 `scripts/check_api_doc_drift.sh` 做 COVERAGE=1.0 校验。修改 Controller 后须重跑生成器并同步本文件。
 
-端点总数：**117**，服务数：**6**。
+端点总数：**120**，服务数：**6**。
 
 ## aiot-auth-service（2）
 
@@ -24,7 +24,7 @@
 | POST | `/api/v1/internal/knowledge/search` | `InternalKnowledgeController` |
 | POST | `/api/v1/internal/parser/messages` | `InternalParserController` |
 
-## aiot-device-service（57）
+## aiot-device-service（58）
 
 | Method | Path | Controller |
 | --- | --- | --- |
@@ -80,13 +80,14 @@
 | DELETE | `/api/v1/tenants/{tenantId}` | `TenantController` |
 | GET | `/api/v1/tenants/{tenantId}` | `TenantController` |
 | PUT | `/api/v1/tenants/{tenantId}` | `TenantController` |
+| GET | `/api/v1/tenants/{tenantId}/billing` | `TenantController` |
 | GET | `/api/v1/tenants/{tenantId}/members` | `TenantController` |
 | POST | `/api/v1/tenants/{tenantId}/members` | `TenantController` |
 | DELETE | `/api/v1/tenants/{tenantId}/members/{userId}` | `TenantController` |
 | PUT | `/api/v1/tenants/{tenantId}/members/{userId}/role` | `TenantController` |
 | POST | `/api/v1/tenants/{tenantId}/switch` | `TenantController` |
 
-## aiot-home-service（22）
+## aiot-home-service（24）
 
 | Method | Path | Controller |
 | --- | --- | --- |
@@ -112,6 +113,8 @@
 | PUT | `/api/v1/users/me` | `UserController` |
 | PUT | `/api/v1/users/me/password` | `UserController` |
 | POST | `/api/v1/users/register` | `UserController` |
+| DELETE | `/api/v1/users/{userId}/dsar` | `UserController` |
+| GET | `/api/v1/users/{userId}/export` | `UserController` |
 
 ## aiot-mqtt-adapter（1）
 

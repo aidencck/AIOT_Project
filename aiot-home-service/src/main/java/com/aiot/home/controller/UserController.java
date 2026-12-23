@@ -8,6 +8,7 @@ import com.aiot.home.dto.LoginResp;
 import com.aiot.home.dto.RegisterReq;
 import com.aiot.home.dto.UserUpdateReq;
 import com.aiot.home.dto.UserProfileResp;
+import com.aiot.home.dto.UserDataExportResp;
 import com.aiot.home.service.UserService;
 import com.aiot.home.utils.UserContext;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -92,6 +94,29 @@ public class UserController {
     public Void deactivate() {
         userService.deactivate(currentUserId());
         return null;
+    }
+
+    // Implements [P0-D] DSAR 删除闭环：数据主体删除请求（GDPR Art.17 / PIPL 第47条）
+    @Operation(summary = "数据主体删除请求（DSAR）",
+            description = "注销并匿名化当前用户的 PII（不可逆），标记逻辑删除并保留审计留痕；仅允许操作本人数据，越权返回 403")
+    @ApiResponse(responseCode = "200", description = "成功")
+    @ApiResponse(responseCode = "401", description = "未登录")
+    @ApiResponse(responseCode = "403", description = "越权：非本人数据")
+    @DeleteMapping("/{userId}/dsar")
+    public Void dsarDelete(@PathVariable("userId") String userId) {
+        userService.dsarDelete(userId, currentUserId());
+        return null;
+    }
+
+    // Implements [P0-D] 数据可携带导出（GDPR Art.15 访问 / Art.20 可携带、PIPL 第45条）
+    @Operation(summary = "数据可携带导出",
+            description = "导出当前用户 PII 结构化视图（手机号脱敏、不含密码等凭据）；仅允许导出本人数据，越权返回 403")
+    @ApiResponse(responseCode = "200", description = "成功")
+    @ApiResponse(responseCode = "401", description = "未登录")
+    @ApiResponse(responseCode = "403", description = "越权：非本人数据")
+    @GetMapping("/{userId}/export")
+    public UserDataExportResp export(@PathVariable("userId") String userId) {
+        return userService.exportUserData(userId, currentUserId());
     }
 
     /**

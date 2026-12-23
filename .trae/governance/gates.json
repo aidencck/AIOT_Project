@@ -84,8 +84,10 @@
         "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "删除任一 agent frontmatter 必备键 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
       { "id": "agent_tools_bound", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_agent_spec.sh tools ⊆ 角色允许集 = 100%（只读 Agent 无写/执行工具） + CI trae-memory-baseline",
         "negative_test": { "cmd": "bash scripts/check_agent_spec.sh", "expect_rc": 1, "runnable": false, "reason": "给只读 agent 加 Write 工具 → check_agent_spec.sh 应 rc=1（手动可复现）" } },
-      { "id": "capability_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_capability_closure.sh（能力注册表 closed ⟺ PROJECT_STATUS 任务全勾 ∧ evidence 可达 ∧ matrix 状态=current） + CI capability-closure-guard",
+      { "id": "capability_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_capability_closure.sh（能力注册表 closed ⟺ PROJECT_STATUS 任务全勾 ∧ evidence 可达 ∧ matrix 状态=current ∧ closed 无 why_open 残留） + CI capability-closure-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh capability_closure", "expect_rc": 1, "runnable": true } },
+      { "id": "metering_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_metering.sh（计量/计费/账单三件套齐备：迁移表 + MeteringService + BillingService + 账单端点，谓词 metering_base_ready） + CI metering-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh metering_closure", "expect_rc": 1, "runnable": true } },
       { "id": "api_doc", "declared": true, "mechanized": true, "anchor": "code", "gate": "gen_api_manifest.py --check + check_api_doc_drift.sh(STALE/GHOST/COVERAGE/METHOD/OPENAPI_DEF/INTERNAL_HIDDEN/SECURITY) + CI doc-code-drift-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_doc", "expect_rc": 1, "runnable": true } },
       { "id": "api_route", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_api_route_coverage.sh(UNROUTED/DEAD_ROUTE/INTERNAL_EXPOSED) + CI doc-code-drift-guard",
@@ -94,6 +96,8 @@
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh api_error_code", "expect_rc": 1, "runnable": true } },
       { "id": "user_task_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_user_task_closure.sh（用户任务注册表 entry 可达 ∧ evidence 可达 ∧ status 自洽 ∧ must_have 能力锚定 ∧ 非内部端点全覆盖） + CI user-task-closure-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh user_task_closure", "expect_rc": 1, "runnable": true } },
+      { "id": "user_journey_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_user_journey_closure.sh（用户旅程注册表 persona/stage schema ∧ 任务/能力引用可达 ∧ 阶段级功能验收可度量 ∧ 非 frozen 用户任务全覆盖 ∧ 阶段状态自洽） + CI user-journey-closure-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh user_journey_closure", "expect_rc": 1, "runnable": true } },
       { "id": "findings_triage", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_findings_triage.sh（执行期发现台账 F0 SCHEMA / F1 DECISION / F2 EVIDENCE / F3 LEDGER） + CI trae-memory-baseline",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh findings_triage", "expect_rc": 1, "runnable": true } },
       { "id": "static_xss", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_xss_static.sh（innerHTML/outerHTML/insertAdjacentHTML 模板插值未转义=0） + CI doc-code-drift-guard",
@@ -187,7 +191,7 @@
     "ci_job": "doc-code-drift-guard"
   },
   "capability_closure": {
-    "_comment": "产品维度补齐：产品能力闭环门禁口径 SSOT。scripts/check_capability_closure.sh 参照本段读取能力注册表与文档源，禁止在脚本内硬编码路径与模式。判据：closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ matrix 状态=current；度量 capability_closure_rate = closed 且 must_have 的能力数 / must_have 能力总数（落 status_snapshot.json）。这是与「过程完整性」正交的「结果完整性」维度：门禁绿 ≠ 产品闭环。",
+    "_comment": "产品维度补齐：产品能力闭环门禁口径 SSOT。scripts/check_capability_closure.sh 参照本段读取能力注册表与文档源，禁止在脚本内硬编码路径与模式。判据：closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ matrix 状态=current，且 closed 能力不得残留 why_open（防『翻转闭环后文案漂移未清』的声明矛盾，本案 commercial-metering 教训）；度量 capability_closure_rate = closed 且 must_have 的能力数 / must_have 能力总数（落 status_snapshot.json）。这是与「过程完整性」正交的「结果完整性」维度：门禁绿 ≠ 产品闭环。evidence 三型语义（evidence_kinds）：file=仓库内文件可达；ci_job=ci-cd.yml 存在该 job；gate=守护门禁脚本实跑 rc==0（把能力闭环与机械门禁绑定，语义升维——证据从『文件在』升级为『门禁过』）。",
     "register": ".trae/governance/capability-register.json",
     "status_file": "docs/PROJECT_STATUS.md",
     "task_pattern": "[*\\-]\\s*\\[([ xX])\\]\\s*\\*\\*任务\\s*(\\d+\\.\\d+)",
@@ -195,9 +199,28 @@
     "matrix_section": "## 当前状态总览",
     "matrix_current_token": "current",
     "ci_file": ".github/workflows/ci-cd.yml",
+    "evidence_kinds": ["file", "ci_job", "gate"],
+    "gate_timeout_sec": 60,
     "metric_field": "capability_closure_rate",
     "gate_script": "scripts/check_capability_closure.sh",
     "ci_job": "capability-closure-guard"
+  },
+  "metering_closure": {
+    "_comment": "商业化计量与计费门禁口径 SSOT（治「计量底座/计费定价/账单端点」开环：能力注册表声明闭环但无机械门禁守护、且未入 governance_dimensions → governance_landing_ratio 分子不计）。scripts/check_metering.sh 参照本段读取口径（禁脚本内硬编码路径/枚举/正则），校验 T1 三件套互相匹配，漂移即 rc=1。能力 commercial-metering 以 evidence.kind=gate 挂本门禁（capability_closure 的 evidence_reachable 对 gate 型实跑脚本断言 rc==0），实现「能力闭环 ⟺ 守护门禁通过」。元字段机械消费（治空壳字段）：gate_script 由 check_metering.sh 断言指向本脚本自身且存在；ci_job 断言在 capability_closure.ci_file 工作流中接线；capability_id 断言存在于 capability_closure.register 且以 kind=gate 反挂 gate_script（双向引用闭链）。metric_field=metering_base_ready（期望 rc==0）。",
+    "gate_script": "scripts/check_metering.sh",
+    "metric_field": "metering_base_ready",
+    "ci_job": "metering-guard",
+    "capability_id": "commercial-metering",
+    "migration": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_21__commercial_metering.sql",
+    "tables": ["usage_metering", "tenant_plan", "tenant_quota"],
+    "metering_interface": "aiot-device-service/src/main/java/com/aiot/device/service/MeteringService.java",
+    "metering_impl": "aiot-device-service/src/main/java/com/aiot/device/service/impl/MeteringServiceImpl.java",
+    "metering_methods": ["recordUsage", "tryConsumeQuota", "exportBilling"],
+    "billing_interface": "aiot-device-service/src/main/java/com/aiot/device/service/BillingService.java",
+    "billing_impl": "aiot-device-service/src/main/java/com/aiot/device/service/impl/BillingServiceImpl.java",
+    "billing_methods": ["computeBill", "settleBill"],
+    "endpoint_controller": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+    "endpoint_regex": "\"(/)?\\{tenantId\\}/billing\""
   },
   "user_task_closure": {
     "_comment": "用户任务维度补齐：用户任务闭环门禁口径 SSOT。scripts/check_user_task_closure.sh 参照本段读取用户任务注册表、能力注册表与端点 manifest，禁止在脚本内硬编码路径/枚举/前缀。判据 T0 SCHEMA（必备字段 + domain/status/entry.kind 枚举）/ T1 EVIDENCE（test_file|script|doc 文件存在，ci_job 于 ci-cd.yml 存在）/ T2 ENTRY（ui 文件存在；api `METHOD /path` 在 api_endpoints.json）/ T3 STATUS（complete⟹evidence≥1 ∧ entry 可达；partial⟹evidence≥1 ∧ gap；open/missing⟹gap；frozen⟹frozen_ref 命中 planned=true 能力或存在 ADR）/ T4 COVERAGE（must_have 能力被 ≥1 任务锚定）/ T5 ORPHAN（非内部端点被 ≥1 任务覆盖）。度量 user_task_completion_rate = status=complete 任务数 / 非 frozen 任务数（落 status_snapshot.json）。与 capability_closure 同级正交：能力=产品可交付单元，用户任务=用户可完成动作。",
@@ -214,6 +237,22 @@
     "metric_field": "user_task_completion_rate",
     "gate_script": "scripts/check_user_task_closure.sh",
     "ci_job": "user-task-closure-guard"
+  },
+  "user_journey_closure": {
+    "_comment": "用户旅程维度补齐：用户旅程闭环门禁口径 SSOT。scripts/check_user_journey_closure.sh 参照本段读取用户旅程注册表、用户任务注册表与能力注册表，禁止在脚本内硬编码路径/枚举/前缀。判据 J0 SCHEMA（journey 必备字段 + persona 枚举；stage 必备字段 + status 枚举；acceptance 必备字段）/ J1 TASK_REF（stage.tasks 每个 id 在 user-task-register）/ J2 CAP_REF（stage.capabilities 每个 id 在 capability-register）/ J3 ACCEPTANCE（acceptance.verify_cmd 的文件型 token 在仓库可达）/ J4 COVERAGE（非 frozen 用户任务被 ≥1 阶段覆盖 ∧ must_have 能力被 ≥1 阶段锚定）/ J5 STAGE_STATE（complete⟹所绑任务全 complete ∧ 所绑能力全 closed；partial/open⟹gap；frozen⟹frozen_ref 命中 planned=true 能力或存在 ADR）。度量 journey_stage_completion_rate = status=complete 阶段数 / 非 frozen 阶段数（落 status_snapshot.json）。与 capability_closure / user_task_closure 三级正交：能力=产品可交付单元，用户任务=用户可完成动作，用户旅程=角色端到端主线（旅程→阶段→(任务∧能力)→功能验收）。",
+    "register": ".trae/governance/user-journey-register.json",
+    "user_task_register": ".trae/governance/user-task-register.json",
+    "capability_register": ".trae/governance/capability-register.json",
+    "required_journey_fields": ["id", "persona", "name", "goal", "stages"],
+    "required_stage_fields": ["id", "name", "tasks", "capabilities", "status", "acceptance"],
+    "required_acceptance_fields": ["predicate", "metric", "threshold", "verify_cmd"],
+    "personas": ["end-user", "tenant-admin", "ops-operator"],
+    "statuses": ["complete", "partial", "open", "frozen"],
+    "path_token_regex": "^[\\w./*-]+\\.(sh|py|json|ya?ml|md)$",
+    "planned_field": "planned",
+    "metric_field": "journey_stage_completion_rate",
+    "gate_script": "scripts/check_user_journey_closure.sh",
+    "ci_job": "user-journey-closure-guard"
   },
   "findings_triage": {
     "_comment": "执行期发现台账门禁口径 SSOT（治「执行过程中发现的问题没人梳理、不判是否要解决、不回写」的开环：子 Agent 无状态 → 中间发现无结构承载 → 只卡 Agent 定义形态不卡运行期产出）。scripts/check_findings_triage.sh 参照本段校验 .trae/knowledge/known-risks.md 中的 F 行台账，禁止在脚本内硬编码路径/词表/列名。判据：F0 SCHEMA（F 行单元格数 == columns 长度 ∧ 必备列非空 ∧ severity/decision/status 命中枚举）/ F1 DECISION（fix ⟹ status 命中 resolved_tokens；defer ⟹ rationale 非空且含到期日 YYYY-MM-DD；wontfix ⟹ rationale 非空）/ F2 EVIDENCE（证据非空 ∧ 含 ≥1 反引号机器锚点 ∧ 路径型 token 在仓库可达）/ F3 LEDGER（台账非空：存在 ≥1 条 F 行，或显式声明 no_finding_token）。status 受控词表复用 risk_register.status_lexicon / resolved_tokens（单源，防第二口径）。G 前缀观测行（历史）已升级为本表：G1→F1 / G2→F2 / G3→F3，映射留痕于 known-risks.md 表头。",
@@ -349,7 +388,7 @@
     "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh static_xss", "expect_rc": 1, "runnable": true }
   },
   "ci_health": {
-    "_comment": "产品就绪门禁（AC-P0-01）：scripts/check_ci_health.sh 参照本段校验 .trae/status_snapshot.json → ci_state.last_run 的 conclusion == success 且 headBranch == main（CI 在 main 绿灯）。快照缺失 / ci_state 不可用 / conclusion 非 success / 分支不符 → rc=1。快照由 gen_status_snapshot.sh 采集（gh 尽力而为），非第二事实源。metric_field=ci_state_main_conclusion（期望 success）。",
+    "_comment": "产品就绪门禁（AC-P0-01）：scripts/check_ci_health.sh 参照本段校验 .trae/status_snapshot.json → ci_state。快照由 gen_status_snapshot.sh 采集（gh 尽力而为，按当前 HEAD commit 关联的 completed run），非第二事实源。判定语义（破解自引用死锁）：available=true（当前 HEAD 已有 completed run）→ 校验 last_run.conclusion == success 且 headBranch == main，不符即 rc=1；available=false（当前 HEAD 尚无 completed run：本次 run 进行中 / 首跑）→ 视为待判定放行，由本次 run 决定。快照缺失 → rc=1。metric_field=ci_state_main_conclusion（期望 success；pending 表示待判定）。",
     "snapshot": ".trae/status_snapshot.json",
     "snapshot_field": "ci_state.last_run",
     "expected_branch": "main",

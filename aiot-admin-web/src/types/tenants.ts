@@ -38,3 +38,19 @@ export interface TenantSwitchResp {
   tenantId: string;
   token: string;
 }
+
+// 商业化计费/用量：GET /api/v1/tenants/{tenantId}/billing?period=YYYY-MM
+export interface TenantBillingItem {
+  metricKey: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface TenantBillingResp {
+  tenantId: string;
+  period: string;
+  currency: string;
+  totalAmount: number;
+  items: TenantBillingItem[];
+}

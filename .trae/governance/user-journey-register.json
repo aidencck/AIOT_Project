@@ -1,0 +1,313 @@
+{
+  "_comment": "用户旅程注册表 SSOT（用户旅程维度补齐）。把「用户从触发到结果是否端到端走通」从散文降维成可判定事实：用户旅程 = 角色端到端主线（persona-first），旅程拆阶段，每阶段绑定「用户任务（user-task-register id）∧ 产品能力（capability-register id）→ 阶段级功能验收（canonical 谓词 + 度量 + 阈值 + 复现命令）」。与 capability-register（产品可交付单元）/ user-task-register（用户可完成动作）同级正交，构成三层：旅程→阶段→(任务∧能力)→功能验收。门禁 scripts/check_user_journey_closure.sh（口径 SSOT = gates.json → user_journey_closure）。度量 journey_stage_completion_rate = status=complete 阶段数 / 非 frozen 阶段数。",
+  "version": 1,
+  "metric_field": "journey_stage_completion_rate",
+  "fact_source": {
+    "user_task_register": ".trae/governance/user-task-register.json",
+    "capability_register": ".trae/governance/capability-register.json",
+    "product_strategy_prd": "docs/product/PRODUCT_STRATEGY_PRD.md",
+    "journey_map": "docs/product/USER_JOURNEY_MAP.md"
+  },
+  "personas": ["end-user", "tenant-admin", "ops-operator"],
+  "journeys": [
+    {
+      "id": "JOURNEY-END-USER",
+      "persona": "end-user",
+      "name": "终端用户智能家居使用旅程",
+      "goal": "从注册到用手机控制家中设备并看到执行回执的端到端体验闭环",
+      "stages": [
+        {
+          "id": "J1-S1",
+          "name": "账号注册与登录",
+          "tasks": ["ACC-01", "ACC-02"],
+          "capabilities": ["user-home-rbac"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "注册 POST /api/v1/users/register 与登录 POST /api/v1/users/login 全链路 e2e 套件全绿",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J1-S2",
+          "name": "家庭空间搭建（家庭 / 房间 CRUD）",
+          "tasks": ["HOME-01", "HOME-02", "HOME-03", "HOME-04", "HOME-05", "HOME-11", "HOME-12", "HOME-13", "HOME-14"],
+          "capabilities": ["user-home-rbac"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "房主可创建/更新/删除家庭与房间，跨域越权被拦截，e2e 套件全绿",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J1-S3",
+          "name": "家庭成员与家庭角色鉴权",
+          "tasks": ["HOME-06", "HOME-07", "HOME-08", "HOME-09", "HOME-10"],
+          "capabilities": ["user-home-rbac"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "房主可增删家庭成员并变更角色，权限校验 GET /api/v1/homes/{homeId}/permission/check 生效，e2e 套件全绿",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J1-S4",
+          "name": "个人资料与账号安全",
+          "tasks": ["ACC-03", "ACC-04", "ACC-05", "ACC-06"],
+          "capabilities": ["user-home-rbac"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "用户可查看/更新资料、改密、注销，前端视图 AccountProfileView 单测全绿",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J1-S5",
+          "name": "设备配网接入（令牌签发 → 兑换凭证 → EMQX 鉴权上线）",
+          "tasks": ["DEV-02", "DEV-03", "DEV-04", "DEV-05", "DEV-06"],
+          "capabilities": ["device-lifecycle", "device-access-auth"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "设备经配网令牌兑换凭证并通过 EMQX HTTP Auth 上线，上下线 Webhook 回执入库，脚本 rc==0",
+            "metric": "e2e_provision_webhook_pass",
+            "threshold": "rc==0",
+            "verify_cmd": "bash scripts/test_provision_and_webhook.sh"
+          }
+        },
+        {
+          "id": "J1-S6",
+          "name": "设备控制闭环（desired → downlink → ack → 影子收敛）",
+          "tasks": ["CMD-01", "CMD-02"],
+          "capabilities": ["command-control-loop"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "下发控制指令后可在并发下拿到执行状态回执且影子收敛，并发脚本 rc==0",
+            "metric": "e2e_command_loop_concurrency_pass",
+            "threshold": "rc==0",
+            "verify_cmd": "bash scripts/test_command_loop_concurrency.sh"
+          }
+        },
+        {
+          "id": "J1-S8",
+          "name": "数据权利（数据主体删除 / 数据可携带）",
+          "tasks": ["ACC-19", "ACC-20"],
+          "capabilities": ["user-home-rbac"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "用户可发起数据主体删除（DSAR）与个人数据导出，UserControllerDsarIntegrationTest 全绿，e2e 套件全绿",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J1-S7",
+          "name": "遥测数据回流（时序查询 / 属性上报桥接）",
+          "tasks": ["TELE-01", "TELE-02"],
+          "capabilities": [],
+          "status": "frozen",
+          "frozen_ref": "telemetry-rule-pipeline",
+          "gap": "数据域整体冻结为 planned（无 TSDB 底座），退出当前交付门禁分母，见 docs/adr/0007-data-plane-freeze.md",
+          "acceptance": {
+            "predicate": "遥测持久化 + 独立流可运行冒烟（device_telemetry 表 + aiot:stream:telemetry）",
+            "metric": "mqtt_data_parser_loop_pass",
+            "threshold": "rc==0",
+            "verify_cmd": "bash scripts/test_mqtt_data_parser_loop.sh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "JOURNEY-TENANT-ADMIN",
+      "persona": "tenant-admin",
+      "name": "租户管理员商业化运营旅程",
+      "goal": "从租户开通到成员治理与用量计量的多租户运营闭环",
+      "stages": [
+        {
+          "id": "J2-S1",
+          "name": "租户生命周期管理",
+          "tasks": ["ACC-07", "ACC-08", "ACC-09", "ACC-10", "ACC-11"],
+          "capabilities": ["multi-tenant-isolation"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "租户 CRUD 全链路可用且跨租户越权 100% 拦截，前端视图单测全绿",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J2-S2",
+          "name": "租户上下文切换与成员治理",
+          "tasks": ["ACC-12", "ACC-13", "ACC-14", "ACC-15", "ACC-16"],
+          "capabilities": ["multi-tenant-isolation"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "切换租户上下文后成员增删改查受 tenant_id 强制隔离，越权 100% 拦截",
+            "metric": "e2e_service_communication_pass",
+            "threshold": "rc==0（套件全绿）",
+            "verify_cmd": "bash scripts/test_service_communication.sh"
+          }
+        },
+        {
+          "id": "J2-S3",
+          "name": "租户自助开通与用量计量",
+          "tasks": ["ACC-17", "ACC-18"],
+          "capabilities": ["commercial-metering"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "用量计量与账单结算门禁通过（用量/套餐/配额表 + MeteringService + BillingService 账单端点自检 rc==0），且租户管理端可查询周期账单",
+            "metric": "metering_check_pass",
+            "threshold": "rc==0",
+            "verify_cmd": "bash scripts/check_metering.sh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "JOURNEY-OPS",
+      "persona": "ops-operator",
+      "name": "运维闭环运营旅程",
+      "goal": "从工作台概览到设备/告警/工单/死信/AI 治理的运维端到端闭环",
+      "stages": [
+        {
+          "id": "J3-S1",
+          "name": "运维工作台与总览",
+          "tasks": ["OPS-01", "OPS-02", "OPS-04", "OPS-10", "DEV-01"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "运维可打开工作台与内置管理页，总览/闭环结果端点返回 200 且有前端入口",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        },
+        {
+          "id": "J3-S2",
+          "name": "产品与设备主数据管理",
+          "tasks": ["DEV-07", "DEV-08", "DEV-09", "DEV-10", "DEV-11", "DEV-12", "DEV-13", "DEV-14", "DEV-15", "DEV-16", "DEV-17", "DEV-18", "DEV-19", "DEV-20"],
+          "capabilities": ["device-lifecycle"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "产品/设备/影子 CRUD 全链路可用，全用户设备生命周期脚本 rc==0",
+            "metric": "e2e_device_lifecycle_pass",
+            "threshold": "rc==0",
+            "verify_cmd": "bash scripts/test_full_user_device_lifecycle.sh"
+          }
+        },
+        {
+          "id": "J3-S3",
+          "name": "固件与 OTA 升级运维",
+          "tasks": ["DEV-21", "DEV-22", "DEV-23", "DEV-24", "DEV-25", "DEV-26", "DEV-27", "OPS-05", "OPS-03"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "固件包与 OTA 任务全生命周期可管理，设备台账分页可查，前端视图单测全绿",
+            "metric": "e2e_device_lifecycle_pass",
+            "threshold": "rc==0",
+            "verify_cmd": "bash scripts/test_full_user_device_lifecycle.sh"
+          }
+        },
+        {
+          "id": "J3-S4",
+          "name": "告警处置",
+          "tasks": ["ALERT-01", "ALERT-02", "ALERT-03"],
+          "capabilities": ["alert-notification"],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "规则命中 → 通知派发服务/方法可达 → ≥1 通知通道实现，告警触达链路门禁 rc==0",
+            "metric": "alert_delivery_chain",
+            "threshold": "==6/6（链路齐备）",
+            "verify_cmd": "bash scripts/check_alert_delivery.sh"
+          }
+        },
+        {
+          "id": "J3-S5",
+          "name": "工单闭环（认领 → 处置 → SLA）",
+          "tasks": ["OPS-11", "OPS-12", "OPS-13", "OPS-14"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "工单可认领/处置/触发 SLA 检查且端点有前端入口，用户任务闭环门禁 rc==0",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        },
+        {
+          "id": "J3-S6",
+          "name": "死信队列运维（查看 / 重放 / 清空）",
+          "tasks": ["OPS-16", "OPS-17", "OPS-18"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "死信可查看/重放/清空且端点有前端入口，用户任务闭环门禁 rc==0",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        },
+        {
+          "id": "J3-S7",
+          "name": "审计追溯",
+          "tasks": ["OPS-15"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "审计日志可查且端点有前端入口，用户任务闭环门禁 rc==0",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        },
+        {
+          "id": "J3-S8",
+          "name": "AI 诊断服务",
+          "tasks": ["AI-01", "AI-02", "AI-03", "AI-04", "AI-05"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "案例检索/诊断/报告/反馈/规则草稿全链路可用且前端视图单测全绿",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        },
+        {
+          "id": "J3-S9",
+          "name": "AI 规则治理（草稿 → 审批 / 驳回）",
+          "tasks": ["RULE-01", "RULE-02", "RULE-03", "RULE-04", "RULE-05", "RULE-06", "OPS-06", "OPS-19"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "AI 规则全生命周期（草稿/编辑/删除/审批/驳回）与评测回归门查询可用",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        },
+        {
+          "id": "J3-S10",
+          "name": "AI 持久化可观测与控制面",
+          "tasks": ["OPS-07", "OPS-08", "OPS-09", "OPS-20", "OPS-21", "OPS-22", "OPS-23", "OPS-24"],
+          "capabilities": [],
+          "status": "complete",
+          "acceptance": {
+            "predicate": "AI 持久化状态/数据/实时流/历史明细可查且可触发控制面 drain，前端视图单测全绿",
+            "metric": "user_task_closure_pass",
+            "threshold": "rc==0（无漂移）",
+            "verify_cmd": "bash scripts/check_user_task_closure.sh"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -87,3 +87,11 @@ groups:
       # Implements [T3/GAP-04] 增长漏斗「激活」段：累计激活租户数
       - record: aiot:growth:tenant_activation_total
         expr: max(tenant_activation_total)
+
+      # Implements [T3/GAP-04] 增长漏斗「获客」段：累计租户注册数
+      - record: aiot:growth:tenant_signup_total
+        expr: max(tenant_signup_total)
+
+      # Implements [T3/GAP-04] 增长漏斗「留存」段：租户续约率（未过期有效套餐 ÷ 有效套餐总数）
+      - record: aiot:growth:tenant_retention_rate
+        expr: max(tenant_retention_rate)

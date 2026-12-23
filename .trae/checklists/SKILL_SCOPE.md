@@ -63,7 +63,7 @@
 | `analytics_gate.sh` | 系统级 `~/.trae/skills/market-team-analytics` | 无 | degraded | 引入市场度量卡/漏斗 SSOT 产出物时落锚点 |
 | `prd_gate.sh` | 系统级 `~/.trae/skills/product-team-prd` | 无 | degraded | 项目级 `product-agent` 产出 PRD 需机检时，在 `scripts/` 落锚点 |
 | `docs_gate.sh` | 系统级 `~/.trae/skills/product-team-docs` | 无 | degraded | 项目级 `project-doc-agent` 产出文档需结构门禁机检时落锚点 |
-| `check_metering.sh` | 项目级（`.agents/product-metrics-card.md` 标注 [待建]） | 无 | planned（依赖 `commercial-metering` 能力，当前未建） | GAP-01/02/03 计量事实源入册 `.trae/governance/capability-register.json` 并需挂门禁时 |
+| `check_metering.sh` | 项目级（`scripts/` 承载） | `scripts/check_metering.sh` | anchored | 已建成：挂 `commercial-metering` 能力（`evidence.kind=gate`）与 CI `metering-guard`；口径 SSOT = `gates.json#metering_closure` |
 
 > 维护：`human` 锚点 —— 逐条复核承载层脚本是否已落项目锚点。项目级 Skill（`product-agent` / `product-prototype` / `project-doc-agent`）为系统级 `product-team-*` 的**项目绑定层**，通用逻辑不在此重复承载（见各 `SKILL.md` 顶部声明）。
 

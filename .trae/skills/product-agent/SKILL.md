@@ -1,6 +1,6 @@
 ---
 name: "product-agent"
-description: "把原始产品需求转化为结构化 PRD、可门禁验收标准与「需求/商业/数据/操作」四环能力闭环验证方案。当用户要求处理/分析/规划产品需求或验证产品能力闭环时触发。"
+description: "把原始产品需求转化为结构化 PRD、可门禁验收标准、用户旅程（角色端到端主线：旅程→阶段→(任务∧能力)→功能验收）与「需求/商业/数据/操作」四环能力闭环验证方案。当用户要求处理/分析/规划产品需求、梳理用户旅程或验证产品能力/旅程闭环时触发。"
 ---
 
 > **项目绑定层**：通用方法 / 产出结构由系统级 `product-team-prd` 承载；本件只声明项目专属绑定（Agent / 事实源 / 门禁），避免双份维护。
@@ -43,6 +43,8 @@ description: "把原始产品需求转化为结构化 PRD、可门禁验收标�
 | `.trae/sources/INDEX.md` | 来源索引 |
 | `docs/README.md` | 文档分层模型（L0–L4 + 横切）与目录契约 |
 | `docs/product/` | 已有产品路线 / 迭代计划 / 验证方案（避免重复造轮子） |
+| `.trae/governance/capability-register.json` · `user-task-register.json` · `user-journey-register.json` | 三级正交产品 SSOT：能力（可交付单元）/ 用户任务（可完成动作）/ 用户旅程（角色端到端主线）；旅程 = 阶段 →(任务∧能力)→ 功能验收 |
+| `docs/product/USER_JOURNEY_MAP.md` | 用户旅程地图投影（3 主线 / 20 阶段），与 `user-journey-register.json` 单向下行引用 |
 
 数据分布特征（当前实测，写 PRD 背景时直接引用）：
 
@@ -69,16 +71,17 @@ description: "把原始产品需求转化为结构化 PRD、可门禁验收标�
 5. **可观察性**：任何功能都要有度量闭环（谁看、看什么指标、告警阈值、数据从哪来）。
 6. **出海合规**：涉及账号 / 数据 / 支付 / 模型能力时，必须标注 GDPR / 本地化 / 合规风险。
 
-## 工作流（8 步，顺序执行，禁止跳步）
+## 工作流（9 步，顺序执行，禁止跳步）
 
 1. **读事实源**：先读上文 SSOT，建立证据基线，确认需求是否已有存量文档可复用。
 2. **澄清（必做）**：用 `AskUserQuestion` 收敛歧义，最多 4 问，聚焦四要素——**范围、目标用户、成功标准、资源/合规约束**。已明确的点不得重复问。
 3. **结构化**：产出「用户故事 + 硬性数据门禁」清单，每条需求标注收益度量方式，并按下方打分算法定 P0/P1/P2。
-4. **PRD 生成**：按 PRD 模板产出文档。
-5. **验收标准 + AI PRD Lint**：每条必须是**可度量、可门禁**的 canonical predicate 断言（见「AI PRD Lint」），且过 5 项机检全 0 才放行。
-6. **闭环矩阵**：按四环闭环矩阵 + CRUD 操作矩阵，标注各环节缺口。
-7. **验证方案**：为每个闭环 ✅ 绑定验证手段（命令 / 指标 / 阈值 / 反馈），不能只标状态。
-8. **落地**：写文件产出，标注「已落地 / 待落地 / 终止」，给出下一步命令或委派建议（见委派清单）。
+4. **用户旅程对齐（角色端到端主线）**：按 persona 把用户任务串成端到端主线（旅程→阶段→(用户任务∧产品能力)→阶段级功能验收）。每个阶段必须绑定 `user-task-register` id ∧ `capability-register` id，并给出**阶段级功能验收**（canonical 谓词 + 度量 + 阈值 + 复现命令），写入 `user-journey-register.json`（模板见「用户旅程模板」）；禁只列任务不串旅程。
+5. **PRD 生成**：按 PRD 模板产出文档。
+6. **验收标准 + AI PRD Lint**：每条必须是**可度量、可门禁**的 canonical predicate 断言（见「AI PRD Lint」），且过 5 项机检全 0 才放行。
+7. **闭环矩阵**：按四环闭环矩阵 + CRUD 操作矩阵，标注各环节缺口。
+8. **验证方案**：为每个闭环 ✅ 绑定验证手段（命令 / 指标 / 阈值 / 反馈），不能只标状态。
+9. **落地**：写文件产出，标注「已落地 / 待落地 / 终止」，给出下一步命令或委派建议（见委派清单）。
 
 ## 优先级打分（止损式，含完整算例）
 
@@ -210,6 +213,75 @@ AI PRD Lint: L1..L5 = [PASS/FAIL ×5] / lint_pass = 命中项==0
 ```
 
 结论段必须给出：**闭环项数量 / 缺口项数量 / 缺口清单（按优先级排序）**。
+
+## 用户旅程模板（角色端到端主线，SSOT = `user-journey-register.json`）
+
+> 定位：把「用户能否端到端走通」从散文压成**可判定事实**。旅程 = 角色主线（persona-first）；阶段是最小可验收单元，其 `status=complete` **必**蕴含所绑用户任务全 `complete` 且所绑能力全 `closed`（由 `check_user_journey_closure.sh` J5 强制）。
+
+```markdown
+| 字段 | 值 |
+|---|---|
+| persona | end-user \| tenant-admin \| ops-operator（枚举 SSOT 见 gates.json → user_journey_closure.personas） |
+| journey id | JOURNEY-<PERSONA> |
+| goal | <该角色的端到端目标，1 句，可验收> |
+
+阶段（stage）：
+- id / name：J<n>-S<k> / <阶段名>
+- tasks：[]        ← user-task-register id 列表（用户能做什么）
+- capabilities：[] ← capability-register id 列表（平台能交付什么）
+- status：complete \| partial \| open \| frozen
+- acceptance：{ predicate, metric, threshold, verify_cmd }  ← 阶段级功能验收，四字段必填
+- gap / frozen_ref：partial/open ⟹ gap 非空；frozen ⟹ frozen_ref 命中 planned=true 能力或存在 ADR
+```
+
+**验收口径**（`check_user_journey_closure.sh` 6 维，任一维问题>0 即 rc=1）：
+
+| 维 | 判据 |
+|---|---|
+| J0 SCHEMA | journey/stage/acceptance 必备字段齐 ∧ persona/status 命中枚举 |
+| J1 TASK_REF | stage.tasks 每个 id 在 `user-task-register` |
+| J2 CAP_REF | stage.capabilities 每个 id 在 `capability-register` |
+| J3 ACCEPTANCE | acceptance.verify_cmd 的文件型 token 在仓库可达 |
+| J4 COVERAGE | 非 frozen 用户任务被 ≥1 阶段覆盖 ∧ must_have 能力被 ≥1 阶段锚定 |
+| J5 STAGE_STATE | complete⟹任务全 complete ∧ 能力全 closed；partial/open⟹gap；frozen⟹依据 |
+
+**度量字段**：`journey_stage_completion_rate` = `status=complete` 阶段数 / 非 frozen 阶段数（落 `.trae/status_snapshot.json`）。
+
+**复现命令**：
+
+```bash
+bash scripts/check_user_journey_closure.sh
+bash scripts/check_gate_selftest.sh user_journey_closure   # 元门禁否证：注入故障 → rc=1 证明非空壳
+```
+
+## 闭环翻转 checklist（SSOT 原子同步，跨文件一次翻转）
+
+> 定位：把「能力 / 用户任务 / 用户旅程从开环翻为闭环」固化为**原子事务 SOP**——单改一处必被三 closure 门禁判 rc=1，故须四处同改、三条门禁同跑。与 `vibe-ops-master` 的「任务类型：闭环翻转」同源口径（一处改，两处投影同步）。
+
+**翻转前**（读现状）：
+- [ ] 确认目标 `capability-register` 能力当前 `closed=false`（或 `partial=true`）
+- [ ] 确认 `evidence` 齐备，且**至少一条 `kind=gate`**（挂守护门禁；gate 型实跑 rc==0 才算可达）
+- [ ] 确认所绑 stage（`user-journey-register`）与用户任务（`user-task-register`）已具备翻转前提
+
+**翻转（四处原子同改，缺一即回滚）**：
+
+| # | 文件 | 动作 |
+|---|---|---|
+| 1 | `.trae/governance/capability-register.json` | `closed:true`（`partial:false`）；**清空 `why_open`**；补 `kind=gate` 证据 |
+| 2 | `.trae/governance/user-journey-register.json` | 相关 stage `status:complete`（J5：complete ⟹ 任务全 complete ∧ 能力全 closed）；清 `gap` |
+| 3 | `.trae/governance/user-task-register.json` | 相关任务 `status:complete`；`entry`/`evidence` 可达 |
+| 4 | `docs/wiki/capability-matrix.md` + `docs/PROJECT_STATUS.md` | 能力项 → `current`；任务号勾选 |
+
+**翻转后**（卡结果，任一 rc=1 即回滚）：
+
+```bash
+bash scripts/check_capability_closure.sh        # closed ⟺ 声明∧证据∧入口∧无 why_open 残留
+bash scripts/check_user_task_closure.sh
+bash scripts/check_user_journey_closure.sh
+```
+
+- [ ] 三 closure 全绿；任一红灯 → 回滚至翻转前，不留「半翻转」态
+- [ ] 元门禁否证仍有效：`bash scripts/check_gate_selftest.sh capability_closure`（注入故障应 rc=1）
 
 ## 验证方法（补足「验证」缺口）
 

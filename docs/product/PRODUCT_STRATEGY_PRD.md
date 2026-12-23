@@ -256,12 +256,12 @@ ICP 引用唯一市场信源 `.agents/product-marketing.md#ICP`（禁第二口�
 | AC-P0-10 | `check_risk_register.sh` ∧ `check_findings_triage.sh` rc=0 | `rc = 0` | `scripts/check_risk_register.sh` + `scripts/check_findings_triage.sh` | ✅ |
 | AC-P1-01 | 业务表 `tenant_id` 覆盖 = 100% | `= 100%` | `aiot-db-migrator/.../aiot_cloud/V1_1_13__multi_tenant.sql` + `.../aiot_home/V1_0_7__multi_tenant.sql` + [待建] `check_tenant_coverage.sh` | ⚠️ |
 | AC-P1-02 | 生产可交付 HA：副本数 ≥ 2 且存在 HPA | `≥2 / HPA 存在` | `compose/compose.prod.yml` + [待建] `check_ha_readiness.sh` | ❌ |
-| AC-P1-03 | 商业闭环可计量：存在租户用量计量且计费可导出 | `存在 ∧ 可导出` | `scripts/check_metering.sh`（已建） + `aiot-db-migrator/.../V1_1_21__commercial_metering.sql` | ⚠️（计量底座 rc=0；计费导出未闭环） |
+| AC-P1-03 | 商业闭环可计量：存在租户用量计量且计费可导出 | `存在 ∧ 可导出` | `scripts/check_metering.sh`（已建） + `aiot-db-migrator/.../V1_1_21__commercial_metering.sql` | ✅（计量底座 + 计费导出 rc=0；`commercial-metering` closed） |
 | AC-P1-04 | `check_user_task_closure.sh` rc=0 | `rc = 0` | `scripts/check_user_task_closure.sh` | ✅ |
 | AC-P2-01 | 数据域 4 能力保持 `planned`（must_have 分母 = 4） | `分母 = 4` | `.trae/governance/capability-register.json` + `docs/adr/0007-data-plane-freeze.md` | ✅ |
 | AC-P2-02 | 冻结能力解冻须有取代 ADR | `存在取代 ADR` | `docs/adr/` + `scripts/check_adr_gate.sh` | ✅（机制） |
 
-**统计**：AC 合计 **16 条**；✅ 8 / ⚠️ 4 / ❌ 4。可直接复用现有门禁脚本 **10 条**；复用现有测试文件 1 条（AC-P0-05）。
+**统计**：AC 合计 **16 条**；✅ 9 / ⚠️ 4 / ❌ 3。可直接复用现有门禁脚本 **10 条**；复用现有测试文件 1 条（AC-P0-05）。
 
 ### 7.1 缺机械锚点（需新增门禁脚本）
 

@@ -2,6 +2,7 @@ package com.aiot.rule.controller;
 
 import com.aiot.common.api.ResultCode;
 import com.aiot.common.exception.BusinessException;
+import com.aiot.common.security.RequirePlatformRole;
 import com.aiot.rule.dto.RuleApproveRequest;
 import com.aiot.rule.dto.RuleDraftRequest;
 import com.aiot.rule.dto.RuleDraftResponse;
@@ -45,6 +46,7 @@ public class AiRuleController {
     @Operation(summary = "生成规则草稿", description = "根据自然语言需求生成 AI 规则草稿")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/draft")
     public RuleDraftResponse draftRule(@Valid @RequestBody RuleDraftRequest request) {
         return ruleLifecycleService.draftRule(request);
@@ -54,6 +56,7 @@ public class AiRuleController {
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
     @ApiResponse(responseCode = "404", description = "规则不存在")
+    @RequirePlatformRole
     @PostMapping("/{ruleId}/approve")
     public RuleDraftResponse approveRule(@PathVariable @NotBlank(message = "ruleId 不能为空") @Parameter(description = "规则ID") String ruleId,
                                          @Valid @RequestBody RuleApproveRequest request) {
@@ -68,6 +71,7 @@ public class AiRuleController {
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
     @ApiResponse(responseCode = "404", description = "规则不存在")
+    @RequirePlatformRole
     @PostMapping("/{ruleId}/reject")
     public RuleDraftResponse rejectRule(@PathVariable @NotBlank(message = "ruleId 不能为空") @Parameter(description = "规则ID") String ruleId,
                                         @RequestBody(required = false) Map<String, String> body) {
@@ -83,6 +87,7 @@ public class AiRuleController {
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
     @ApiResponse(responseCode = "404", description = "规则不存在")
+    @RequirePlatformRole
     @PutMapping("/{ruleId}")
     public RuleDraftResponse updateRule(@PathVariable @NotBlank(message = "ruleId 不能为空") @Parameter(description = "规则ID") String ruleId,
                                         @Valid @RequestBody RuleUpdateRequest request) {
@@ -97,6 +102,7 @@ public class AiRuleController {
     @ApiResponse(responseCode = "200", description = "成功")
     @ApiResponse(responseCode = "400", description = "参数校验失败或状态不允许")
     @ApiResponse(responseCode = "404", description = "规则不存在")
+    @RequirePlatformRole
     @DeleteMapping("/{ruleId}")
     public Void deleteRule(@PathVariable @NotBlank(message = "ruleId 不能为空") @Parameter(description = "规则ID") String ruleId) {
         try {

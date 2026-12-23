@@ -87,6 +87,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD} # 根密码从根.env注入，用于数据库初始化
       MYSQL_DATABASE: aiot_cloud # 硬编码指定默认库名
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD 必填（aiot_app 账号密码）} # aiot_app 独立密码（H5），供 init 脚本建号
       TZ: Asia/Shanghai # 时区配置，容器内系统时间同步
     volumes:
       - mysql-data:/var/lib/mysql # 持久化数据卷挂载，容器删除后数据保留
@@ -181,6 +182,12 @@ services:
       JVM_XMN: 256m
       TZ: Asia/Shanghai
       management.endpoints.web.exposure.include: prometheus,health,info
+      # 关闭 JDK 容器感知：镜像内置 JDK8u191+ 在 cgroup v2（GitHub runner）下探测容器指标时，
+      # 于 jdk.internal.platform.cgroupv2.CgroupV2Subsystem 抛 NPE，使 Spring Boot Actuator
+      # SystemMetricsAutoConfiguration.processorMetrics 实例化失败 → Nacos 容器启动即崩溃。
+      # 注：官方 docker-startup.sh 将 ${JAVA_OPT_EXT} 拼在 `-jar` 之后（会被当应用参数），
+      # 故必须用 JAVA_TOOL_OPTIONS（JVM 启动器直读，位置无关）。
+      JAVA_TOOL_OPTIONS: "-XX:-UseContainerSupport"
     volumes:
       - nacos-data:/home/nacos/data
     healthcheck:
@@ -297,7 +304,7 @@ services:
       AIOT_RULE_SERVICE_URL: lb://aiot-rule-engine
       AIOT_DATA_PARSER_BASE_URL: lb://aiot-data-parser
       # 平台管理员手机号白名单（逗号分隔）；dev 默认放行脚本用管理员号（fail-closed：留空=禁止写）
-      AIOT_PLATFORM_ADMIN_PHONES: ${AIOT_PLATFORM_ADMIN_PHONES:-13900000000}
+      AIOT_PLATFORM_ADMIN_PHONES: ${AIOT_PLATFORM_ADMIN_PHONES:-}
     depends_on:
       # 服务启动顺序控制，依赖上游服务健康检查通过才启动当前服务
       mysql:

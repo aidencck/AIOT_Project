@@ -63,7 +63,7 @@
 
 > 全文见 `docs/tasks/COMMERCIALIZATION_CORE_TASKS.md`。
 
-1. **T1 计量底座**（不可逆，涉 DDL 需人工审批）：用量计量表 + 采集 + 配额，对应 GAP-01/02/03；交付门禁脚本 `scripts/check_metering.sh`（当前不存在，需新建）。验收：`bash scripts/check_metering.sh` rc=0 ∧ 计量表存在 ∧ GAP-01/02/03 evidence 可达。
+1. **T1 计量底座**（不可逆，涉 DDL 需人工审批）：用量计量表 + 采集 + 配额，对应 GAP-01/02/03；交付门禁脚本 `scripts/check_metering.sh`（已建，`metering-guard` 接线）。验收：`bash scripts/check_metering.sh` rc=0 ∧ 计量表存在 ∧ GAP-01/02/03 evidence 可达。
 2. **T2 租户自助开通**（可逆）：`TenantController` 增加自助注册/开通路径 + 跨租户越权测试用例。验收：跨租户越权用例 100% 拦截。
 3. **T3 增长漏斗埋点**（可逆）：activation/租户激活事件埋点 + 接入 Prometheus，对齐 GAP-04。验收：漏斗五段有 SSOT 段数 ≥1。
 

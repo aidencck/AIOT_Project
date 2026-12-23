@@ -2,6 +2,8 @@ package com.aiot.device.controller;
 
 import com.aiot.common.security.RequirePlatformRole;
 import com.aiot.device.annotation.RequireTenantRole;
+import com.aiot.device.billing.BillView;
+import com.aiot.device.dto.BillingResp;
 import com.aiot.device.dto.TenantCreateReq;
 import com.aiot.device.dto.TenantMemberAddReq;
 import com.aiot.device.dto.TenantMemberResp;
@@ -9,6 +11,7 @@ import com.aiot.device.dto.TenantMemberRoleUpdateReq;
 import com.aiot.device.dto.TenantResp;
 import com.aiot.device.dto.TenantSwitchResp;
 import com.aiot.device.dto.TenantUpdateReq;
+import com.aiot.device.service.BillingService;
 import com.aiot.device.service.TenantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -27,6 +30,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -46,9 +50,11 @@ import java.util.List;
 public class TenantController {
 
     private final TenantService tenantService;
+    private final BillingService billingService;
 
-    public TenantController(TenantService tenantService) {
+    public TenantController(TenantService tenantService, BillingService billingService) {
         this.tenantService = tenantService;
+        this.billingService = billingService;
     }
 
     // ---- 租户 CRUD（平台管理员） ----
@@ -173,5 +179,36 @@ public class TenantController {
     @PostMapping("/{tenantId}/switch")
     public TenantSwitchResp switchTenant(@PathVariable @NotBlank(message = "tenantId 不能为空") String tenantId) {
         return tenantService.switchTenant(tenantId);
+    }
+
+    // ---- 计费账单（租户内角色） ----
+
+    @Operation(summary = "查询租户账单", description = "按账期查询租户用量计价明细与合计，要求租户管理员(2)及以上")
+    @ApiResponse(responseCode = "200", description = "成功")
+    @ApiResponse(responseCode = "403", description = "租户权限不足")
+    // Implements [T1] 计费定价与账单结算：强制鉴权（/api/** 默认鉴权 + 租户归属校验）
+    @RequireTenantRole(minRole = 2, denyMessage = "无权限查看该租户账单")
+    @GetMapping("/{tenantId}/billing")
+    public BillingResp getBilling(@PathVariable @NotBlank(message = "tenantId 不能为空") String tenantId,
+                                  @Parameter(description = "账期 YYYY-MM")
+                                  @RequestParam("period") @NotBlank(message = "period 不能为空") String period) {
+        return toBillingResp(billingService.computeBill(tenantId, period));
+    }
+
+    private BillingResp toBillingResp(BillView view) {
+        BillingResp resp = new BillingResp();
+        resp.setTenantId(view.getTenantId());
+        resp.setPeriod(view.getPeriod());
+        resp.setCurrency(view.getCurrency());
+        resp.setTotalAmount(view.getTotalAmount());
+        resp.setItems(view.getItems().stream().map(item -> {
+            BillingResp.Item out = new BillingResp.Item();
+            out.setMetricKey(item.getMetricKey());
+            out.setQuantity(item.getQuantity());
+            out.setUnitPrice(item.getUnitPrice());
+            out.setAmount(item.getAmount());
+            return out;
+        }).toList());
+        return resp;
     }
 }

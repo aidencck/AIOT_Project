@@ -1,5 +1,5 @@
 {
-  "_comment": "产品能力注册表 SSOT（产品维度补齐）。治『PROJECT_STATUS 勾选但能力未闭环 / 产品声明与技术证据脱节』——把「产品能力是否闭环」从散文声明降维成可判定事实。每条能力 = 一个产品可交付单元，绑定：must_have（是否交付必备）/ tasks（→ docs/PROJECT_STATUS.md 任务号，闭环一致性锚点）/ matrix_key（→ docs/wiki/capability-matrix.md 能力项，产品视图一致性锚点）/ closed（是否闭环）/ partial（是否部分完成）/ evidence（技术证据：仓库内文件路径 或 CI job 名）。事实源路径与解析模式 SSOT 见 gates.json → capability_closure（本文件不重复硬编码）。门禁 scripts/check_capability_closure.sh：closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ matrix 状态=current。",
+  "_comment": "产品能力注册表 SSOT（产品维度补齐）。治『PROJECT_STATUS 勾选但能力未闭环 / 产品声明与技术证据脱节』——把「产品能力是否闭环」从散文声明降维成可判定事实。每条能力 = 一个产品可交付单元，绑定：must_have（是否交付必备）/ tasks（→ docs/PROJECT_STATUS.md 任务号，闭环一致性锚点）/ matrix_key（→ docs/wiki/capability-matrix.md 能力项，产品视图一致性锚点）/ closed（是否闭环）/ partial（是否部分完成）/ evidence（技术证据三型：file=仓库内文件路径 / ci_job=CI job 名 / gate=守护门禁脚本，gate 型实跑 rc==0 才算可达）。事实源路径与解析模式 SSOT 见 gates.json → capability_closure（本文件不重复硬编码）。门禁 scripts/check_capability_closure.sh：closed ⟺ 全部 tasks 已勾选 ∧ evidence 全部可达 ∧ matrix 状态=current。",
   "version": 1,
   "metric_field": "capability_closure_rate",
   "capabilities": [
@@ -150,17 +150,17 @@
       "must_have": false,
       "tasks": [],
       "matrix_key": "商业化计量与自助开通",
-      "closed": false,
+      "closed": true,
       "partial": false,
-      "why_open": "ADR-0014 解冻并推进 T1/T2/T3：已落地计量底座（用量/套餐/配额表 + MeteringService + check_metering.sh rc=0）、租户自助开通后端端点（跨租户越权 100% 拦截）、漏斗 activation 段埋点（tenant_activation_rate，1/5）。仍 open：计费定价与账单结算闭环、自助开通前端视图、漏斗 lead/retention/referral 段",
-      "planned": true,
       "evidence": [
         { "kind": "file", "ref": "docs/adr/0014-commercialization-metering-and-self-service-scope.md" },
         { "kind": "file", "ref": "docs/tasks/EVIDENCE_COMMERCIAL_METERING.md" },
         { "kind": "file", "ref": "docs/tasks/EVIDENCE_GROWTH_FUNNEL.md" },
         { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_21__commercial_metering.sql" },
         { "kind": "file", "ref": "aiot-device-service/src/main/java/com/aiot/device/service/impl/MeteringServiceImpl.java" },
-        { "kind": "file", "ref": "scripts/check_metering.sh" }
+        { "kind": "file", "ref": "aiot-device-service/src/main/java/com/aiot/device/service/impl/BillingServiceImpl.java" },
+        { "kind": "file", "ref": "aiot-device-service/src/main/java/com/aiot/device/metrics/GrowthFunnelMetrics.java" },
+        { "kind": "gate", "ref": "scripts/check_metering.sh" }
       ]
     }
   ]

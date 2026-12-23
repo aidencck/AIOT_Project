@@ -2,7 +2,7 @@
 status: active
 owner: architecture
 fact_source: code
-updated_at: 2026-12-22
+updated_at: 2026-12-23
 ---
 
 # AIoT Home Service API 文档
@@ -45,6 +45,34 @@ updated_at: 2026-12-22
     }
   }
   ```
+
+### 1.3 数据主体删除请求（DSAR）
+- **URL**: `/api/v1/users/{userId}/dsar`
+- **Method**: `DELETE`
+- **鉴权**: 需 `Authorization: Bearer <token>`；仅允许操作本人数据，越权返回 `403`。
+- **说明**: 立即匿名化 PII（`phone` / `password` / `nickname`）+ 标记逻辑删除（`is_deleted=1`）+ 保留审计留痕，
+  为不可逆删除，对应 GDPR Art.17 / PIPL 第47条。详见 `docs/legal/PRIVACY_POLICY.md`。
+
+### 1.4 数据可携带导出（DSAR）
+- **URL**: `/api/v1/users/{userId}/export`
+- **Method**: `GET`
+- **鉴权**: 需 `Authorization: Bearer <token>`；仅允许导出本人数据，越权返回 `403`。
+- **Response**:
+  ```json
+  {
+    "code": 200,
+    "message": "操作成功",
+    "data": {
+      "userId": "u-1",
+      "globalUserId": "u-1",
+      "phoneMasked": "138****8000",
+      "nickname": "Aiden",
+      "region": "cn"
+    }
+  }
+  ```
+- **说明**: 手机号脱敏、不含密码等凭据字段；`region` 为数据驻留区域标识（GDPR/PIPL 数据本地化），
+  对应 GDPR Art.15 / Art.20、PIPL 第45条。
 
 ---
 

@@ -32,6 +32,7 @@ import java.util.function.IntConsumer;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -53,6 +54,7 @@ class DeviceCommandServiceImplTest {
     private DeviceShadowService deviceShadowService;
     private RedisUtils redisUtils;
     private ObjectMapper objectMapper;
+    private SimpleMeterRegistry meterRegistry;
     private DeviceCommandServiceImpl commandService;
 
     @BeforeEach
@@ -62,6 +64,7 @@ class DeviceCommandServiceImplTest {
         deviceShadowService = mock(DeviceShadowService.class);
         redisUtils = mock(RedisUtils.class);
         objectMapper = new ObjectMapper();
+        meterRegistry = new SimpleMeterRegistry();
 
         commandService = new DeviceCommandServiceImpl();
         ReflectionTestUtils.setField(commandService, "deviceCommandRepository", deviceCommandRepository);
@@ -69,7 +72,7 @@ class DeviceCommandServiceImplTest {
         ReflectionTestUtils.setField(commandService, "deviceShadowService", deviceShadowService);
         ReflectionTestUtils.setField(commandService, "redisUtils", redisUtils);
         ReflectionTestUtils.setField(commandService, "objectMapper", objectMapper);
-        ReflectionTestUtils.setField(commandService, "meterRegistry", new SimpleMeterRegistry());
+        ReflectionTestUtils.setField(commandService, "meterRegistry", meterRegistry);
         ReflectionTestUtils.setField(commandService, "deviceEventStream", "aiot:stream:device-event");
     }
 
@@ -199,6 +202,82 @@ class DeviceCommandServiceImplTest {
 
         verify(deviceCommandRepository, never()).updateById(any(DeviceCommand.class));
         verify(deviceShadowService, never()).updateReportedShadow(anyString(), any(), any());
+    }
+
+    // ---- Implements [P0-C] 指令状态机跃迁白名单：合法跃迁 / 非法(终态)幂等忽略 ----
+
+    @Test
+    void handleAck_shouldTransitionPendingToAcked() {
+        DeviceCommand command = command("cid-p2a", "PENDING");
+        when(deviceCommandRepository.selectByCommandId("cid-p2a")).thenReturn(command);
+
+        commandService.handleAck(ackEvent("cid-p2a", "SUCCESS", null));
+
+        assertEquals("ACKED", command.getStatus());
+        assertNotNull(command.getAckedAt());
+        verify(deviceCommandRepository).updateById(command);
+    }
+
+    @Test
+    void handleAck_shouldTransitionPendingToFailed() {
+        DeviceCommand command = command("cid-p2f", "PENDING");
+        when(deviceCommandRepository.selectByCommandId("cid-p2f")).thenReturn(command);
+
+        commandService.handleAck(ackEvent("cid-p2f", "FAILED", "boom"));
+
+        assertEquals("FAILED", command.getStatus());
+        assertEquals("boom", command.getErrorMessage());
+        verify(deviceCommandRepository).updateById(command);
+    }
+
+    @Test
+    void handleAck_shouldIdempotentlyIgnoreWhenAlreadyAcked() {
+        DeviceCommand command = command("cid-acked", "ACKED");
+        when(deviceCommandRepository.selectByCommandId("cid-acked")).thenReturn(command);
+
+        commandService.handleAck(ackEvent("cid-acked", "SUCCESS", null));
+
+        // 终态 ACKED 不被再次回执改写：保持原状态、不落库、不触发影子回写
+        assertEquals("ACKED", command.getStatus());
+        assertNull(command.getAckedAt());
+        verify(deviceCommandRepository, never()).updateById(any(DeviceCommand.class));
+        verify(deviceShadowService, never()).updateReportedShadow(anyString(), any(), any());
+        assertEquals(1.0, meterRegistry.get("aiot.device.command.ack.ignored.total").counter().count());
+    }
+
+    @Test
+    void handleAck_shouldIdempotentlyIgnoreWhenTimedOut() {
+        DeviceCommand command = command("cid-timeout", "TIMEOUT");
+        when(deviceCommandRepository.selectByCommandId("cid-timeout")).thenReturn(command);
+
+        commandService.handleAck(ackEvent("cid-timeout", "SUCCESS", null));
+
+        assertEquals("TIMEOUT", command.getStatus());
+        verify(deviceCommandRepository, never()).updateById(any(DeviceCommand.class));
+        verify(deviceShadowService, never()).updateReportedShadow(anyString(), any(), any());
+    }
+
+    @Test
+    void handleAck_shouldIdempotentlyIgnoreWhenAlreadyFailed() {
+        DeviceCommand command = command("cid-failed", "FAILED");
+        when(deviceCommandRepository.selectByCommandId("cid-failed")).thenReturn(command);
+
+        commandService.handleAck(ackEvent("cid-failed", "SUCCESS", null));
+
+        assertEquals("FAILED", command.getStatus());
+        verify(deviceCommandRepository, never()).updateById(any(DeviceCommand.class));
+    }
+
+    @Test
+    void handleAck_shouldIgnoreWhenCurrentStatusUnknownOrNull() {
+        DeviceCommand command = command("cid-null", null);
+        when(deviceCommandRepository.selectByCommandId("cid-null")).thenReturn(command);
+
+        commandService.handleAck(ackEvent("cid-null", "SUCCESS", null));
+
+        // 空/未知前驱态不参与跃迁白名单，保持原状态
+        assertNull(command.getStatus());
+        verify(deviceCommandRepository, never()).updateById(any(DeviceCommand.class));
     }
 
     @Test
@@ -392,5 +471,30 @@ class DeviceCommandServiceImplTest {
         device.setProductKey("pk-1");
         device.setDeviceName("dn-1");
         return device;
+    }
+
+    // Implements [P0-C] 测试夹具：构造指定初始状态的指令与 COMMAND_ACK 事件
+    private DeviceCommand command(String commandId, String status) {
+        DeviceCommand command = new DeviceCommand();
+        command.setCommandId(commandId);
+        command.setDeviceId("gdev-1");
+        command.setStatus(status);
+        return command;
+    }
+
+    private DeviceEvent ackEvent(String commandId, String status, String errorMessage) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("commandId", commandId);
+        if (status != null) {
+            payload.put("status", status);
+        }
+        if (errorMessage != null) {
+            payload.put("errorMessage", errorMessage);
+        }
+        return DeviceEvent.builder()
+                .eventType(DeviceEventType.COMMAND_ACK)
+                .deviceId("gdev-1")
+                .payload(payload)
+                .build();
     }
 }

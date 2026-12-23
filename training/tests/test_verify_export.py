@@ -166,6 +166,7 @@ class VerifyExportTest(unittest.TestCase):
             {
                 "id": 99,
                 "is_deleted": 0,
+                "tenant_id": "platform",
                 "contextSnapshot": '{"b":2,"a":1}',
                 "diagnosisResult": '{"summary":"ok","confidence":0.9}',
             }
@@ -174,6 +175,8 @@ class VerifyExportTest(unittest.TestCase):
         self.assertNotIn("id", normalized)
         # is_deleted 为持久层逻辑删除标记（V1_1_19__ai_soft_delete.sql），非 Redis 运行时载荷字段
         self.assertNotIn("is_deleted", normalized)
+        # tenant_id 为多租户持久层归属列（V1_1_13__multi_tenant.sql），非 Redis 运行时载荷字段
+        self.assertNotIn("tenant_id", normalized)
         self.assertEqual({"a": 1, "b": 2}, normalized["context_snapshot"])
         self.assertEqual({"summary": "ok", "confidence": 0.9}, normalized["diagnosis_result"])
 

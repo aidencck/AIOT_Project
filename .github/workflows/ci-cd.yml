@@ -210,6 +210,39 @@ jobs:
       - name: Verify user task closure (entry ↔ evidence ↔ status ↔ coverage)
         run: bash scripts/check_user_task_closure.sh
 
+  user-journey-closure-guard:
+    name: User Journey Closure Guard
+    runs-on: ubuntu-latest
+    # 三层解耦（用户旅程阻断层）：用户旅程闭环门禁校验「角色端到端主线（persona-first）→ 阶段 →
+    # (用户任务 ∧ 产品能力) → 阶段级功能验收（canonical 谓词 + 度量 + 阈值 + 复现命令）」六维自洽：
+    # 阶段任务引用可达 ∧ 阶段能力引用可达 ∧ 验收 verify_cmd 文件型 token 在仓库可达 ∧ 非 frozen
+    # 用户任务被 ≥1 阶段覆盖 ∧ must_have 能力被 ≥1 阶段锚定 ∧ status 自洽（complete⟹任务全 complete
+    # 且能力全 closed；partial/open⟹gap；frozen⟹依据）。属用户端到端旅程可走通的真实性判据 → 保持
+    # 阻断，治『有任务清单无端到端旅程 / 旅程阶段无验收口径 / 阶段声明完成但任务或能力未闭环』。
+    # 旅程 SSOT 见 .trae/governance/user-journey-register.json；口径 SSOT 见 .trae/governance/gates.json
+    # → user_journey_closure。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify user journey closure (stage ↔ task ∧ capability ↔ acceptance)
+        run: bash scripts/check_user_journey_closure.sh
+
+  metering-guard:
+    name: Commercial Metering Guard
+    runs-on: ubuntu-latest
+    # 三层解耦（商业化阻断层）：商业化计量与计费门禁校验「用量/套餐/配额表 + MeteringService +
+    # 计费定价与账单结算（BillingService/BillingServiceImpl computeBill/settleBill）+ 租户账单端点
+    # （GET /api/v1/tenants/{tenantId}/billing）」，属商业化能力真实性判据 → 保持阻断，治
+    # 『声明计费闭环但计量底座/账单端点未落地』。能力 SSOT 见 .trae/governance/capability-register.json
+    # → commercial-metering；判据 SSOT 见 .trae/governance/gates.json。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify commercial metering base and billing endpoint
+        run: bash scripts/check_metering.sh
+
   product-readiness-guard:
     name: Product Readiness Guard
     runs-on: ubuntu-latest

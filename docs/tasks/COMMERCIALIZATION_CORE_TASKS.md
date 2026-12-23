@@ -1,7 +1,7 @@
 # 商业化核心任务卡（Commercialization Core Tasks）
 
 > 决策依据：`docs/adr/0014-commercialization-metering-and-self-service-scope.md`（商业化由边界外冻结转为 P0 建设范围）。
-> 能力锚点：`.trae/governance/capability-register.json` id=`commercial-metering`（planned）。
+> 能力锚点：`.trae/governance/capability-register.json` id=`commercial-metering`（closed；门禁 `scripts/check_metering.sh`）。
 > 度量口径：`.agents/product-metrics-card.md`（GAP-01..GAP-04）；战略口径：`.agents/product-strategy.md` §2.2/§3.1。
 > 任务、验收谓词、证据锚点、依赖、执行 Agent、风险等级如下。验收谓词须**可机检**；风险等级取「可逆 / 不可逆（涉 DDL，需人工审批）」。
 
@@ -13,9 +13,9 @@
 |---|---|
 | 任务 id | T1 |
 | 目标 | 建商业化计量底座，覆盖 GAP-01（用量计量事实源）/GAP-02（订阅/套餐事实源）/GAP-03（计费/账单导出）；新增能力 `commercial-metering` 并挂门禁 |
-| 交付物 | ① Flyway 迁移：用量计量表（含 tenant_id、计量维度、周期）+ 套餐/配额表；② 计量采集链路（关键事件 → 用量累加）；③ 配额校验（超配拦截）；④ **门禁脚本 `scripts/check_metering.sh`（当前不存在，需新建）**；⑤ GAP-01/02/03 的 evidence 文件 |
+| 交付物 | ① Flyway 迁移：用量计量表（含 tenant_id、计量维度、周期）+ 套餐/配额表；② 计量采集链路（关键事件 → 用量累加）；③ 配额校验（超配拦截）；④ **门禁脚本 `scripts/check_metering.sh`（已建，`metering-guard` 接线，rc=0）**；⑤ GAP-01/02/03 的 evidence 文件 |
 | 验收谓词（可机检） | `bash scripts/check_metering.sh` rc=0 ∧ 计量表存在（`aiot-db-migrator` Flyway 迁移可达） ∧ GAP-01/02/03 evidence 全部可达 |
-| 证据锚点 | `scripts/check_metering.sh`；`docs/adr/0014-commercialization-metering-and-self-service-scope.md`；`.agents/product-metrics-card.md`（GAP-01/02/03）；`aiot-db-migrator/src/main/resources/db/migration/**`（待新增迁移） |
+| 证据锚点 | `scripts/check_metering.sh`；`docs/adr/0014-commercialization-metering-and-self-service-scope.md`；`.agents/product-metrics-card.md`（GAP-01/02/03）；`aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_21__commercial_metering.sql` |
 | 依赖 | ADR-0014；多租户隔离（`docs/adr/0004-multi-tenant-isolation.md`，tenant 维度复用）；`aiot-db-migrator` Flyway |
 | 建议执行 Agent | architecture-architect（设计边界）→ backend-architect（实现） |
 | 风险等级 | **不可逆**（涉 DDL，须走 `aiot-db-migrator` Flyway + **人工审批**） |

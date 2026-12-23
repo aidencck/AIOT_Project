@@ -1,5 +1,6 @@
 import http from '@/api/http';
 import type {
+  TenantBillingResp,
   TenantCreateReq,
   TenantMemberAddReq,
   TenantMemberResp,
@@ -52,4 +53,11 @@ export function removeTenantMember(tenantId: string, userId: string) {
 
 export function updateTenantMemberRole(tenantId: string, userId: string, data: TenantMemberRoleUpdateReq) {
   return http.put<void, void>(`/api/v1/tenants/${tenantId}/members/${userId}/role`, data);
+}
+
+// 商业化计费/用量：GET /api/v1/tenants/{tenantId}/billing?period=YYYY-MM
+export function getTenantBilling(tenantId: string, period: string) {
+  return http.get<TenantBillingResp, TenantBillingResp>(
+    `/api/v1/tenants/${tenantId}/billing?period=${period}`
+  );
 }

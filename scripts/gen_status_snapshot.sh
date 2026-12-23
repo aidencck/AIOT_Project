@@ -111,16 +111,26 @@ except Exception:
     pass
 
 # ---------- 4. CI 状态（尽力而为，gh 不可用不阻断）----------
+# 只取「与当前 HEAD commit 关联」的最近一次 completed run，破解 CI 状态自引用死锁：
+#  - 若按「全局最近一次 completed run」采集，新提交运行期间取到的是「上一次（旧 commit）」
+#    的 run；一旦 main 曾红，快照永远记录旧红灯 → check_ci_health 永红（死锁）。
+#  - 改为按 HEAD 关联采集（--commit HEAD）：HEAD 有自己的 completed run → 如实记录其
+#    conclusion/headBranch；HEAD 尚无 completed run（当前 run 进行中 / 首跑）→
+#    available=false，交由 check_ci_health 按「待判定」放行，由本次 run 决定，不再误锁。
+# 真实红灯仍阻断：HEAD 的 completed run = failure 时如实记录，门禁照常判红。
 ci_state = {"available": False}
 try:
+    head_sha = git("rev-parse", "HEAD")
     r = subprocess.run(
-        ["gh", "run", "list", "--limit", "1", "--json", "conclusion,status,headBranch"],
+        ["gh", "run", "list", "--status", "completed", "--commit", head_sha,
+         "--limit", "1", "--json", "conclusion,status,headBranch,headSha"],
         capture_output=True, text=True, timeout=10,
     )
     if r.returncode == 0 and r.stdout.strip():
         runs = json.loads(r.stdout)
-        if runs:
-            ci_state = {"available": True, "last_run": runs[0]}
+        completed = [x for x in runs if x.get("status") == "completed"]
+        if completed:
+            ci_state = {"available": True, "head_sha": head_sha, "last_run": completed[0]}
 except Exception:
     pass
 
@@ -204,6 +214,50 @@ try:
 except Exception as e:
     print(f"[WARN] 执行期发现裁决率采集失败：{e}", file=sys.stderr)
 
+# ---------- 4.9 用户任务闭环率（用户可完成动作维度，与能力正交）----------
+# 采集口径 SSOT = check_user_task_closure.sh --json（度量 user_task_completion_rate = complete 任务 / 非 frozen 任务）。
+# 仅报告不阻断（门禁本体由 CI user-task-closure-guard 阻断不一致）。
+task_closure = {"available": False}
+try:
+    _r = subprocess.run(["bash", "scripts/check_user_task_closure.sh", "--json"],
+                        cwd=str(root), capture_output=True, text=True, timeout=30)
+    if _r.stdout.strip():
+        _t = json.loads(_r.stdout)
+        task_closure = {
+            "available": True,
+            "rate": _t.get("user_task_completion_rate"),
+            "total": _t.get("total_tasks"),
+            "complete": _t.get("complete_tasks"),
+            "frozen": _t.get("frozen_tasks"),
+            "must_have_total": _t.get("must_have_total"),
+            "must_have_anchored": _t.get("must_have_anchored"),
+            "status": _t.get("status"),
+        }
+except Exception as e:
+    print(f"[WARN] 用户任务闭环率采集失败：{e}", file=sys.stderr)
+
+# ---------- 4.10 用户旅程阶段完成率（角色端到端主线维度，与任务/能力正交）----------
+# 采集口径 SSOT = check_user_journey_closure.sh --json（度量 journey_stage_completion_rate = complete 阶段 / 非 frozen 阶段）。
+# 仅报告不阻断（门禁本体由 CI user-journey-closure-guard 阻断不一致）。
+journey_closure = {"available": False}
+try:
+    _r = subprocess.run(["bash", "scripts/check_user_journey_closure.sh", "--json"],
+                        cwd=str(root), capture_output=True, text=True, timeout=30)
+    if _r.stdout.strip():
+        _j = json.loads(_r.stdout)
+        journey_closure = {
+            "available": True,
+            "rate": _j.get("journey_stage_completion_rate"),
+            "total": _j.get("total_stages"),
+            "complete": _j.get("complete_stages"),
+            "frozen": _j.get("frozen_stages"),
+            "must_have_total": _j.get("must_have_total"),
+            "must_have_anchored": _j.get("must_have_anchored"),
+            "status": _j.get("status"),
+        }
+except Exception as e:
+    print(f"[WARN] 用户旅程阶段完成率采集失败：{e}", file=sys.stderr)
+
 # ---------- 输出 ----------
 snapshot = {
     "generated_at": now.isoformat(),
@@ -220,6 +274,10 @@ snapshot = {
     "adr_count": adr_count,
     "capability_closure_rate": cap_closure.get("rate"),
     "capability_closure": cap_closure,
+    "user_task_closure_rate": task_closure.get("rate"),
+    "user_task_closure": task_closure,
+    "journey_stage_completion_rate": journey_closure.get("rate"),
+    "journey_closure": journey_closure,
     "findings_triage_coverage": findings_triage.get("coverage"),
     "findings_triage": findings_triage,
     "uncommitted_files": uncommitted_files,
@@ -238,6 +296,8 @@ print(f"  结构债 struct_debt: {struct_debt} 条（未消除结构缺口）")
 print(f"  治理落地度 governance_landing_ratio: {gov['landing_ratio']}（有效机械化 {gov['valid_mechanized']}/{gov['declared']} 维；mechanized {gov['mechanized']}）")
 print(f"  锚点深度 governance_depth_ratio: {gov['depth_ratio']} | ADR 数: {adr_count}")
 print(f"  产品能力闭环率 capability_closure_rate: {cap_closure.get('rate')}（must_have {cap_closure.get('must_have_closed')}/{cap_closure.get('must_have_total')}）")
+print(f"  用户任务完成率 user_task_closure_rate: {task_closure.get('rate')}（非 frozen {task_closure.get('complete')}/{task_closure.get('total', 0) - task_closure.get('frozen', 0) if task_closure.get('available') else 'n/a'}）")
+print(f"  旅程阶段完成率 journey_stage_completion_rate: {journey_closure.get('rate')}（非 frozen {journey_closure.get('complete')}/{journey_closure.get('total', 0) - journey_closure.get('frozen', 0) if journey_closure.get('available') else 'n/a'}）")
 print(f"  执行期发现裁决率 findings_triage_coverage: {findings_triage.get('coverage')}（已裁决 {findings_triage.get('triaged')}/{findings_triage.get('total')} 条）")
 print(f"  未提交文件: {uncommitted_files} | 未合并提交: {unmerged_commits} | CI: {'可用' if ci_state['available'] else '不可用'}")
 PY

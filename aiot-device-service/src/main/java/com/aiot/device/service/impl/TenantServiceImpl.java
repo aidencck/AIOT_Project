@@ -13,12 +13,14 @@ import com.aiot.device.dto.TenantSwitchResp;
 import com.aiot.device.dto.TenantUpdateReq;
 import com.aiot.device.entity.Tenant;
 import com.aiot.device.entity.TenantMember;
+import com.aiot.device.metrics.GrowthFunnelMetrics;
 import com.aiot.device.model.TenantRole;
 import com.aiot.device.repository.TenantMemberRepository;
 import com.aiot.device.repository.TenantRepository;
 import com.aiot.device.service.TenantService;
 import com.aiot.device.utils.UserContext;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -28,6 +30,7 @@ import java.util.List;
 /**
  * 多租户管理面实现（Implements [T3/P2]）。
  */
+@Slf4j
 @Service
 public class TenantServiceImpl implements TenantService {
 
@@ -40,13 +43,16 @@ public class TenantServiceImpl implements TenantService {
     private final TenantRepository tenantRepository;
     private final TenantMemberRepository tenantMemberRepository;
     private final AiotJwtService jwtService;
+    private final GrowthFunnelMetrics growthFunnelMetrics;
 
     public TenantServiceImpl(TenantRepository tenantRepository,
                              TenantMemberRepository tenantMemberRepository,
-                             AiotJwtService jwtService) {
+                             AiotJwtService jwtService,
+                             GrowthFunnelMetrics growthFunnelMetrics) {
         this.tenantRepository = tenantRepository;
         this.tenantMemberRepository = tenantMemberRepository;
         this.jwtService = jwtService;
+        this.growthFunnelMetrics = growthFunnelMetrics;
     }
 
     // ---- 租户 CRUD ----
@@ -58,6 +64,8 @@ public class TenantServiceImpl implements TenantService {
         tenant.setName(req.getName());
         tenant.setStatus(STATUS_ENABLED);
         tenantRepository.insert(tenant);
+        // Implements [T3/GAP-04]：增长漏斗「获客」段埋点（租户创建成功 → tenant_signup_total +1）
+        markSignupSafely();
         return tenant.getId();
     }
 
@@ -229,7 +237,27 @@ public class TenantServiceImpl implements TenantService {
         memberReq.setRole(TenantRole.OWNER.getCode());
         addMember(tenant.getId(), memberReq);
 
+        // Implements [T3/GAP-04]：增长漏斗「获客」段埋点；仅在实际新建租户时 +1
+        // （幂等复用既有租户的早期返回不计数，避免重复计获客）
+        markSignupSafely();
+
         return tenant.getId();
+    }
+
+    /**
+     * Implements [T3/GAP-04]：上报「新租户获客」。
+     *
+     * <p>best-effort：依赖缺失（如单测未注入）或异常一律降级为日志，绝不阻断租户创建主链路。</p>
+     */
+    private void markSignupSafely() {
+        if (growthFunnelMetrics == null) {
+            return;
+        }
+        try {
+            growthFunnelMetrics.markSignup();
+        } catch (Exception ex) {
+            log.warn("Growth funnel signup instrumentation failed", ex);
+        }
     }
 
     /** 查询调用方作为所有者（role=OWNER）的任一租户 ID；无则返回 {@code null}。 */

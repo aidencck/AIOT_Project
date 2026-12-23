@@ -1,0 +1,19 @@
+# AIOT Cloud — Trivy 窄豁免清单（Narrow waiver）
+#
+# 定位：仅豁免「升级修复线与本项目技术栈不兼容」的残留 CVE，不弱化检测规则、
+#       不放宽 severity / ignore-unfixed / exit-code（CI 仍以 HIGH,CRITICAL + exit-code=1 卡结果）。
+# 复核日期：2026-12-23  复核人：vibe-ops-master（编排脑）
+# 依据：修复版本为 Spring Framework 7.0.9 / Spring Cloud 5.0.3，均绑定 Spring Boot 4.0.x 线；
+#       本项目 maven-enforcer 锁定 requireJavaVersion [17,18) 且锁 Spring Boot 3.5.16，
+#       升 Boot 4.0.x 会破坏 Java 17 兼容约束（且 maven 中央仓 spring-pulsar-bom 解析受限）。
+# 到期：2027-06-30 复评（到期未消除须重新评估升级路径或升级 JDK/Boot 线）。
+# 登记：每条已在 .trae/knowledge/known-risks.md（F9）留痕「证据 + 裁决依据 + 到期日」。
+
+# --- Spring Framework 6.2.19 → 7.0.9（需 Boot 4.0.x / Framework 7.0 线）---
+CVE-2026-47884  # spring-webmvc 6.2.19 -> 7.0.9 (CRITICAL)
+CVE-2026-47889  # spring-web 6.2.19 -> 7.0.9 (HIGH)
+CVE-2026-47890  # spring-webflux 6.2.19 -> 7.0.9 (CRITICAL)
+CVE-2026-47892  # spring-webflux 6.2.19 -> 7.0.9 (CRITICAL)
+
+# --- Spring Cloud 4.3.3 → 5.0.3（需 Spring Cloud 2026.0.x / Boot 4.0.x 线）---
+CVE-2026-59284  # spring-cloud-context 4.3.3 -> 5.0.3 (HIGH)

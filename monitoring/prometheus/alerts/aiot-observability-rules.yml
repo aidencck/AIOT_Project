@@ -264,3 +264,19 @@ groups:
           description: "租户激活率 = tenant_activation_total ÷ 租户总数，低于 0.2 且持续 30 分钟（阈值可调）。激活判据 = 首台设备接入 ∧ 首条命令闭环(desired→ack→影子收敛)；请排查 onboarding 引导、设备配网成功率与 COMMAND_ACK 闭环链路。"
           owner: "growth-oncall"
           first_action: "先看 aiot:growth:tenant_activation_total 是否增长；若恒为 0，检查设备配网与 COMMAND_ACK 链路是否已落埋点、aiot.growth.activation.enabled 是否被关停。"
+
+      - alert: TenantRetentionRateLow
+        # Implements [T3/GAP-04] 增长漏斗「留存」段告警。
+        # 阈值 0.2 为可调基线（早期样本少时波动大，可按客户规模/阶段上调）；仅当指标存在时评估，
+        # 指标缺失（无 data）不触发，避免冷启动误报。
+        expr: max(tenant_retention_rate) < 0.2
+        for: 30m
+        labels:
+          severity: warning
+          team: growth
+          service: aiot-device-service
+        annotations:
+          summary: "租户续约率偏低"
+          description: "租户续约率 = 未过期有效套餐租户数 ÷ 有效套餐租户总数，低于 0.2 且持续 30 分钟（阈值可调）。请排查套餐到期未续约、续费转化与订阅运营策略。"
+          owner: "growth-oncall"
+          first_action: "先看 aiot:growth:tenant_retention_rate 变化曲线与 tenant_plan 中 effective_to 到期待续约记录；若恒为 0，检查 tenant_plan 是否已写入有效套餐（status=1）。"

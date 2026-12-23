@@ -5,6 +5,7 @@ import com.aiot.rule.dto.RuleDraftResponse;
 import com.aiot.rule.service.RuleLifecycleService;
 import io.swagger.v3.oas.annotations.Operation;
 import com.aiot.common.config.OpenApiConfig;
+import com.aiot.common.security.RequirePlatformRole;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +30,7 @@ public class AiRuleDraftController {
     @Operation(summary = "生成规则草稿", description = "根据自然语言需求生成 AI 规则草稿")
     @ApiResponse(responseCode = "200", description = "成功，返回统一 Result 包装")
     @ApiResponse(responseCode = "400", description = "参数校验失败")
+    @RequirePlatformRole
     @PostMapping("/rule-drafts")
     public RuleDraftResponse draftRule(@Valid @RequestBody RuleDraftRequest request) {
         return ruleLifecycleService.draftRule(request);

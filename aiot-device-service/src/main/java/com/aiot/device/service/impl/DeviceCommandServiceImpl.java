@@ -35,6 +35,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -44,17 +45,28 @@ import java.util.UUID;
 @Service
 public class DeviceCommandServiceImpl implements DeviceCommandService {
 
+    private static final String STATUS_PENDING = "PENDING";
     private static final String STATUS_SENT = "SENT";
     private static final String STATUS_ACKED = "ACKED";
     private static final String STATUS_FAILED = "FAILED";
+    private static final String STATUS_TIMEOUT = "TIMEOUT";
     private static final String SOURCE_SHADOW = "SHADOW";
     private static final String SOURCE_DIRECT = "DIRECT";
     private static final String SHADOW_COMMAND_NAME = "property.set";
+
+    /**
+     * Implements [P0-C]：handleAck 合法前驱状态白名单——仅 PENDING/SENT 可跃迁为终态(ACKED/FAILED)。
+     *
+     * <p>终态(ACKED/FAILED/TIMEOUT)与空/未知态不可再跃迁：重复或非法回执必须幂等忽略，
+     * 保持原状态不变，禁止静默改写终态。</p>
+     */
+    private static final Set<String> ACKABLE_STATUSES = Set.of(STATUS_PENDING, STATUS_SENT);
 
     private static final String METRIC_SUBMITTED = "aiot.device.command.submitted.total";
     private static final String METRIC_ACKED = "aiot.device.command.acked.total";
     private static final String METRIC_FAILED = "aiot.device.command.failed.total";
     private static final String METRIC_TIMEOUT = "aiot.device.command.timeout.total";
+    private static final String METRIC_ACK_IGNORED = "aiot.device.command.ack.ignored.total";
 
     @Autowired
     private DeviceCommandRepository deviceCommandRepository;
@@ -149,6 +161,16 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
             return;
         }
         String ackStatus = asText(payload.get("status"));
+        String currentStatus = command.getStatus();
+        // Implements [P0-C]：合法跃迁白名单——仅 PENDING/SENT 可跃迁为终态(ACKED/FAILED)；
+        // 已处终态(ACKED/FAILED/TIMEOUT)或空/未知态的重复/非法回执一律幂等忽略，保持原状态不变，不抛异常。
+        if (currentStatus == null || !ACKABLE_STATUSES.contains(currentStatus)) {
+            increment(METRIC_ACK_IGNORED);
+            log.warn("COMMAND_ACK ignored, illegal status transition, commandId={}, currentStatus={}, ackStatus={}",
+                    commandId, currentStatus, ackStatus);
+            return;
+        }
+
         if (STATUS_FAILED.equalsIgnoreCase(ackStatus)) {
             command.setStatus(STATUS_FAILED);
             command.setErrorMessage(asText(payload.get("errorMessage")));

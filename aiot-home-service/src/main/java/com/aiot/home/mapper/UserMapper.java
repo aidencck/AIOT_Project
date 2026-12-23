@@ -6,6 +6,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /**
  * User Mapper
@@ -38,4 +39,26 @@ public interface UserMapper extends BaseMapper<User> {
                          @Param("phone") String phone,
                          @Param("password") String password,
                          @Param("nickname") String nickname);
+
+    /**
+     * Implements [P0-D] DSAR 删除闭环：数据主体删除请求——原子「匿名化 PII + 标记逻辑删除」。
+     *
+     * <p>软删口径对齐 {@code .cursorrules}「手写 {@code is_deleted} 条件，禁 {@code @TableLogic}」：
+     * 显式置 {@code is_deleted = 1}（保留行用于审计，可观测/可追溯），同时覆写
+     * {@code phone/password/nickname} 三项 PII，使原始个人数据不可逆恢复。
+     * 归属二次校验：{@code WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0}
+     * 保证仅作用于「当前请求租户下的目标用户行」（resourceId + tenantId 双条件）。
+     * {@code create_by/create_time} 保持不动（审计留痕），{@code update_by} 记操作主体。</p>
+     *
+     * @return 受影响行数；0 表示目标用户不存在/已被删除/租户不匹配（越权）
+     */
+    @Update("UPDATE user_info SET phone = #{anonPhone}, password = #{anonPassword}, nickname = #{nickname}, "
+            + "is_deleted = 1, update_by = #{operator} "
+            + "WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0")
+    int anonymizeUser(@Param("id") String id,
+                      @Param("tenantId") String tenantId,
+                      @Param("anonPhone") String anonPhone,
+                      @Param("anonPassword") String anonPassword,
+                      @Param("nickname") String nickname,
+                      @Param("operator") String operator);
 }

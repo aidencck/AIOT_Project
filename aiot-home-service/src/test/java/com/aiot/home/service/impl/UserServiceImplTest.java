@@ -8,10 +8,12 @@ import com.aiot.home.dto.LoginResp;
 import com.aiot.home.dto.RegisterReq;
 import com.aiot.home.dto.UserUpdateReq;
 import com.aiot.home.dto.UserProfileResp;
+import com.aiot.home.dto.UserDataExportResp;
 import com.aiot.home.entity.User;
 import com.aiot.home.repository.UserRepository;
 import com.aiot.home.client.TenantProvisionClient;
 import com.aiot.common.security.jwt.AiotJwtService;
+import com.aiot.common.tenant.TenantContext;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +25,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.util.DigestUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -302,5 +305,87 @@ class UserServiceImplTest {
         loginReq.setPhone("13800138000");
         loginReq.setPassword("123456");
         assertThrows(BusinessException.class, () -> userService.login(loginReq));
+    }
+
+    // Implements [P0-D]：DSAR 删除——立即匿名化 PII（phone/password/nickname）+ 标记删除（is_deleted=1）+ 保留审计
+    @Test
+    void dsarDelete_shouldAnonymizePiiAndMarkDeleted() {
+        TenantContext.set("tenant-a");
+        try {
+            User user = new User();
+            user.setId("u-1");
+            user.setPhone("13800138000");
+            user.setNickname("alice");
+            when(userRepository.selectById("u-1")).thenReturn(user);
+            when(userRepository.anonymizeUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString()))
+                    .thenReturn(1);
+
+            userService.dsarDelete("u-1", "u-1");
+
+            ArgumentCaptor<String> passwordCaptor = ArgumentCaptor.forClass(String.class);
+            verify(userRepository).anonymizeUser(eq("u-1"), eq("tenant-a"), eq("anon_u-1"),
+                    passwordCaptor.capture(), eq("已注销用户"), eq("u-1"));
+            assertNotNull(passwordCaptor.getValue());
+            assertTrue(passwordCaptor.getValue().startsWith("$2"));
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    // Implements [P0-D]：越权——操作非本人数据须拒绝（FORBIDDEN）
+    @Test
+    void dsarDelete_shouldRejectWhenOperatorIsNotSelf() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.dsarDelete("u-1", "other-user"));
+        assertEquals(ResultCode.FORBIDDEN, ex.getResultCode());
+        verify(userRepository, never()).anonymizeUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    // Implements [P0-D]：边界——目标用户不存在
+    @Test
+    void dsarDelete_shouldThrowWhenUserNotFound() {
+        when(userRepository.selectById("missing")).thenReturn(null);
+
+        assertThrows(BusinessException.class, () -> userService.dsarDelete("missing", "missing"));
+        verify(userRepository, never()).anonymizeUser(anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
+    }
+
+    // Implements [P0-D]：可携带导出——手机号脱敏、凭据字段（密码）不导出、披露数据驻留区域
+    @Test
+    void exportUserData_shouldMaskPhoneAndOmitCredentials() {
+        User user = new User();
+        user.setId("u-1");
+        user.setGlobalUserId("gu-1");
+        user.setPhone("13800138000");
+        user.setNickname("alice");
+        user.setPassword("$2a$10$secret");
+        user.setCreateTime(LocalDateTime.now());
+        when(userRepository.selectById("u-1")).thenReturn(user);
+
+        UserDataExportResp resp = userService.exportUserData("u-1", "u-1");
+
+        assertEquals("u-1", resp.getUserId());
+        assertEquals("gu-1", resp.getGlobalUserId());
+        assertEquals("138****8000", resp.getPhoneMasked());
+        assertEquals("alice", resp.getNickname());
+        assertEquals("cn", resp.getRegion());
+        assertNotNull(resp.getExportedAt());
+    }
+
+    // Implements [P0-D]：越权——导出非本人数据须拒绝（FORBIDDEN）
+    @Test
+    void exportUserData_shouldRejectWhenOperatorIsNotSelf() {
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> userService.exportUserData("u-1", "other-user"));
+        assertEquals(ResultCode.FORBIDDEN, ex.getResultCode());
+        verify(userRepository, never()).selectById(anyString());
+    }
+
+    // Implements [P0-D]：边界——导出目标用户不存在
+    @Test
+    void exportUserData_shouldThrowWhenUserNotFound() {
+        when(userRepository.selectById("missing")).thenReturn(null);
+
+        assertThrows(BusinessException.class, () -> userService.exportUserData("missing", "missing"));
     }
 }

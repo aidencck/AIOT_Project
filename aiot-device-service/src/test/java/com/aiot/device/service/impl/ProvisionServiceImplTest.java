@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -361,6 +362,29 @@ class ProvisionServiceImplTest {
         verify(deviceService).createDevice(captor.capture());
         assertEquals("sn-only", captor.getValue().getDeviceSn());
         assertEquals("sn-only", captor.getValue().getDeviceName());
+    }
+
+    @Test
+    void maskToken_shouldNotLeakPlaintextAndBeStable() {
+        String redisKey = "aiot:device:provision:abcdef1234567890abcdef1234567890";
+
+        String masked1 = ReflectionTestUtils.invokeMethod(provisionService, "maskToken", redisKey);
+        String masked2 = ReflectionTestUtils.invokeMethod(provisionService, "maskToken", redisKey);
+
+        assertNotNull(masked1);
+        assertFalse(masked1.contains("abcdef1234567890abcdef1234567890"), "脱敏值不得包含 Token 原文");
+        assertFalse(masked1.contains("provision"), "脱敏值不得包含 Redis Key 原文片段");
+        assertEquals(masked1, masked2, "同一输入须返回稳定指纹");
+        assertEquals(8, masked1.length(), "指纹长度固定为 8 位 hex");
+    }
+
+    @Test
+    void maskToken_shouldReturnPlaceholderForBlankInput() {
+        String maskedEmpty = ReflectionTestUtils.invokeMethod(provisionService, "maskToken", "");
+        String maskedNull = ReflectionTestUtils.invokeMethod(provisionService, "maskToken", (Object) null);
+
+        assertEquals("****", maskedEmpty);
+        assertEquals("****", maskedNull);
     }
 
     private Device existingDevice(String deviceId, String homeId, String productKey, String deviceSn) {

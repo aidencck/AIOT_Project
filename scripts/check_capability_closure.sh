@@ -20,6 +20,15 @@
 #   C6 COVERAGE    PROJECT_STATUS 中所有已勾选任务必须被 ≥1 能力覆盖（无静默完成）
 #   C7 MUST_HAVE_OPEN  must_have=true 且 closed=false ⟹ 交付必备能力开环 → DRIFT（拒入，
 #                  报错含能力名 + why_open 摘要 + 从 user-task-register 反查的锚定任务 id）
+#   C8 WHY_OPEN    closed=true ⟹ 不得残留 why_open（防『翻转闭环后文案漂移未清』的
+#                  声明矛盾：能力已闭环却仍写未闭环原因）
+#
+# 证据三型（口径 SSOT = gates.json → capability_closure.evidence_kinds）：
+#   file   仓库内文件可达
+#   ci_job .github/workflows/ci-cd.yml 存在该 job
+#   gate   守护门禁脚本实跑 rc==0（把能力闭环与机械门禁绑定，证据从『文件在』升为『门禁过』）；
+#          实跑带终止条件 timeout = gates.json → capability_closure.gate_timeout_sec（默认 60s），
+#          防「守护门禁脚本挂死」无界阻塞能力门禁（门禁自身须有界）
 #
 # 度量：capability_closure_rate = closed 且 must_have 的能力数 / must_have 能力总数
 #
@@ -38,7 +47,7 @@ for a in "$@"; do
 done
 
 python3 - "$ROOT" "$JSON" <<'PY'
-import json, re, sys
+import json, re, subprocess, sys
 from pathlib import Path
 
 root = Path(sys.argv[1]); as_json = sys.argv[2] == "1"
@@ -54,7 +63,7 @@ except Exception as e:
 caps = reg.get("capabilities", [])
 drift = []          # (dim, message)
 dims = {d: [] for d in ("SCHEMA", "TASK_ANCHOR", "TASK_REF", "CLOSURE",
-                        "EVIDENCE", "MATRIX", "COVERAGE", "MUST_HAVE_OPEN")}
+                        "EVIDENCE", "MATRIX", "COVERAGE", "MUST_HAVE_OPEN", "WHY_OPEN")}
 
 # ---------- user-task-register 反查表（capability id -> [task ids]，文件不存在则跳过） ----------
 task_lookup = {}
@@ -110,6 +119,10 @@ ci_path = root / cfg.get("ci_file", ".github/workflows/ci-cd.yml")
 if ci_path.exists():
     ci_txt = ci_path.read_text(encoding="utf-8")
 
+# gate 型证据实跑的终止条件（口径 SSOT = gates.json → capability_closure.gate_timeout_sec）：
+# 防「守护门禁脚本挂死」阻塞能力门禁（无界等待 = 门禁自身失去终止条件 → 边界缺口）
+gate_timeout = int(cfg.get("gate_timeout_sec", 60))
+
 
 def evidence_reachable(ev):
     kind, ref = ev.get("kind"), ev.get("ref", "")
@@ -120,6 +133,17 @@ def evidence_reachable(ev):
     if kind == "file":
         ok = (root / ref).exists()
         return ok, ("" if ok else f"证据文件不存在：{ref}")
+    if kind == "gate":
+        # 语义升维：能力闭环须由机械门禁守护——实跑门禁脚本，rc==0 才算证据可达
+        p = root / ref
+        if not p.exists():
+            return False, f"守护门禁脚本不存在：{ref}"
+        try:
+            r = subprocess.run(["bash", str(p)], cwd=str(root), capture_output=True,
+                               text=True, timeout=gate_timeout)
+        except subprocess.TimeoutExpired:
+            return False, f"守护门禁超时（>{gate_timeout}s，无界等待）：{ref}"
+        return r.returncode == 0, ("" if r.returncode == 0 else f"守护门禁未通过（rc={r.returncode}）：{ref}")
     return False, f"未知 evidence.kind：{kind}"
 
 
@@ -186,6 +210,13 @@ for c in caps:
                 problems.append(("MATRIX",
                                  f"{cid}: matrix『{mk}』状态={st} 与 closed={closed} 不一致"
                                  f"（{current_token} ⟺ closed=true）"))
+
+    # C8 WHY_OPEN：closed 能力不得残留 why_open（防『翻转闭环后文案漂移未清』的声明矛盾）
+    wo = (c.get("why_open") or "").strip()
+    if closed and wo:
+        problems.append(("WHY_OPEN",
+                         f"{cid}: closed=true 但残留 why_open（能力已闭环却仍写未闭环原因 → 声明矛盾，"
+                         f"翻转闭环时须清除）：{(wo[:60] + '…') if len(wo) > 60 else wo}"))
 
     # C7 MUST_HAVE_OPEN（must_have 开环 → 交付门禁拒入）
     if must_have and not closed:

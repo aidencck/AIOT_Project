@@ -87,16 +87,16 @@ status: open-loop（商业闭环完全开环，见 verdict）
 
 | 缺口 id | 所需能力 | capability_id | 阻断漏斗段 |
 |---|---|---|---|
-| GAP-01 | 租户级用量计量事实源（usage metering） | `[待新增] commercial-metering` | 变现 |
-| GAP-02 | 订阅/套餐事实源（subscription / plan） | `[待新增] commercial-metering` | 变现 |
-| GAP-03 | 计费/账单导出（billing export） | `[待新增] commercial-metering` | 变现 |
+| GAP-01 | 租户级用量计量事实源（usage metering） | `commercial-metering`（已落地，门禁 `check_metering.sh`） | 变现 |
+| GAP-02 | 订阅/套餐事实源（subscription / plan） | `commercial-metering`（已落地，门禁 `check_metering.sh`） | 变现 |
+| GAP-03 | 计费/账单导出（billing export） | `commercial-metering`（已落地，门禁 `check_metering.sh`） | 变现 |
 | GAP-04 | 租户激活事件埋点（activation events） | `device-lifecycle` + `command-control-loop`（已 closed，缺事件埋点） | 激活 |
 | GAP-05 | 获客线索来源表 / UTM（lead source attribution） | `[待新增] lead-attribution` | 获客 |
 | GAP-06 | 租户留存/续约事实源（tenant retention） | `[待新增] tenant-retention` | 留存 |
 | GAP-07 | 推荐 / NPS 事实源（referral / NPS） | `[待新增] referral-nps` | 推荐 |
 
 - **优先序**：GAP-01/02/03（变现硬前置，P0）> GAP-04（激活，P0）> GAP-05/06/07（P1）。
-- **落地约束**：GAP-01/02/03 须先入 `.trae/governance/capability-register.json` 并挂门禁（`check_metering.sh` [待建]），否则计量事实源无法纳入治理闭环。
+- **落地约束**：GAP-01/02/03 已入 `.trae/governance/capability-register.json`（id=`commercial-metering`，`closed=true`）并挂门禁 `scripts/check_metering.sh`（已建，rc=0），计量事实源已纳入治理闭环。
 
 ---
 

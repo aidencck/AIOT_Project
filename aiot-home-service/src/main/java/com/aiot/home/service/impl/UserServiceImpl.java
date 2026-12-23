@@ -11,6 +11,7 @@ import com.aiot.home.dto.LoginResp;
 import com.aiot.home.dto.RegisterReq;
 import com.aiot.home.dto.UserUpdateReq;
 import com.aiot.home.dto.UserProfileResp;
+import com.aiot.home.dto.UserDataExportResp;
 import com.aiot.home.entity.User;
 import com.aiot.home.repository.UserRepository;
 import com.aiot.home.service.UserService;
@@ -18,19 +19,28 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.DigestUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 
 @Service
 public class UserServiceImpl implements UserService {
 
     private static final BCryptPasswordEncoder PASSWORD_ENCODER = new BCryptPasswordEncoder();
 
+    /** Implements [P0-D] 匿名化后占位昵称（不含任何 PII）。 */
+    private static final String ANON_NICKNAME = "已注销用户";
+
     @Autowired
     private UserRepository userRepository;
+
+    /** Implements [P0-D] 数据驻留区域标识（配置优先，默认 cn）；供可携带导出披露数据本地化归属。 */
+    @Value("${aiot.compliance.data-residency.region:cn}")
+    private String dataResidencyRegion = "cn";
 
     @Autowired
     private AiotJwtService jwtService;
@@ -167,6 +177,63 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
         }
         userRepository.deleteById(userId);
+    }
+
+    // Implements [P0-D] DSAR 删除闭环：立即匿名化 PII + 标记删除 + 保留审计；仅允许操作本人数据
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void dsarDelete(String userId, String operatorUserId) {
+        requireSelf(userId, operatorUserId);
+        User user = userRepository.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
+        }
+        // 归属二次校验：仅影响「当前请求租户」下的目标用户行（resourceId + tenantId 双条件）
+        String tenantId = TenantContext.getOrDefault();
+        String anonPhone = "anon_" + userId;
+        String anonPassword = PASSWORD_ENCODER.encode(IdWorker.getIdStr());
+        int affected = userRepository.anonymizeUser(userId, tenantId, anonPhone, anonPassword, ANON_NICKNAME, operatorUserId);
+        if (affected == 0) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在或无权操作");
+        }
+    }
+
+    // Implements [P0-D] 数据可携带导出：PII 结构化视图（手机号脱敏、不导出密码）；仅允许导出本人数据
+    @Override
+    public UserDataExportResp exportUserData(String userId, String operatorUserId) {
+        requireSelf(userId, operatorUserId);
+        User user = userRepository.selectById(userId);
+        if (user == null) {
+            throw new BusinessException(ResultCode.VALIDATE_FAILED, "用户不存在");
+        }
+        UserDataExportResp resp = new UserDataExportResp();
+        resp.setUserId(user.getId());
+        resp.setGlobalUserId(resolveGlobalUserId(user));
+        resp.setPhoneMasked(maskPhone(user.getPhone()));
+        resp.setNickname(user.getNickname());
+        resp.setRegion(dataResidencyRegion);
+        resp.setCreateTime(user.getCreateTime());
+        resp.setExportedAt(LocalDateTime.now());
+        return resp;
+    }
+
+    /** Implements [P0-D] 归属二次校验：数据主体请求仅允许操作本人（越权抛 FORBIDDEN）。 */
+    private void requireSelf(String userId, String operatorUserId) {
+        if (operatorUserId == null || operatorUserId.isBlank() || !operatorUserId.equals(userId)) {
+            throw new BusinessException(ResultCode.FORBIDDEN, "无权操作该用户数据");
+        }
+    }
+
+    /** Implements [P0-D] 手机号脱敏：保留前 3 与后 4 位，中间以 **** 掩码（长度不足时全掩码）。 */
+    private String maskPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return phone;
+        }
+        int len = phone.length();
+        if (len < 7) {
+            return "*".repeat(len);
+        }
+        return phone.substring(0, 3) + "****" + phone.substring(len - 4);
     }
 
     private boolean matchesPassword(String rawPassword, String storedPassword) {

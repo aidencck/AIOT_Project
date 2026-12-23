@@ -80,6 +80,10 @@ aiot:
       # 幂等 TTL 需覆盖 pending-reclaim 重投窗口：max-delivery-count(10) × min-idle-ms(60000ms) = 600s，
       # 故默认 1800s（30 分钟）留余量，避免消息重投后仍被旧幂等键拦截。
       idempotency-ttl-seconds: ${AIOT_RULE_EXEC_IDEMPOTENCY_TTL_SECONDS:1800}
+    # Implements [P0-C] 草稿创建唯一键占位 TTL：仅覆盖「查重 → 写入」原子窗口（毫秒级），
+    # 过期后由 findAll 查重兜底，默认 60s，避免长占位误伤合法重新起草。
+    draft:
+      dedup-claim-ttl-seconds: ${AIOT_RULE_DRAFT_DEDUP_CLAIM_TTL_SECONDS:60}
     action:
       webhook:
         timeout-ms: ${AIOT_RULE_ACTION_WEBHOOK_TIMEOUT_MS:2000}

@@ -2,6 +2,7 @@ package com.aiot.rule.controller;
 
 import com.aiot.rule.service.DeadLetterQueueService;
 import com.aiot.common.config.OpenApiConfig;
+import com.aiot.common.security.RequirePlatformRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -39,7 +40,8 @@ public class DeadLetterController {
         return result;
     }
 
-    @Operation(summary = "重放死信", description = "将指定死信记录的 payload 重新投递回主事件流")
+    @Operation(summary = "重放死信", description = "将指定死信记录的 payload 重新投递回主事件流，仅平台管理员")
+    @RequirePlatformRole
     @PostMapping("/dlq/{recordId}/replay")
     public Map<String, Object> replay(
             @PathVariable @Parameter(description = "死信记录ID") String recordId) {
@@ -49,7 +51,8 @@ public class DeadLetterController {
         return result;
     }
 
-    @Operation(summary = "清空死信队列", description = "清空全部死信条目并返回清理数量")
+    @Operation(summary = "清空死信队列", description = "清空全部死信条目并返回清理数量，仅平台管理员")
+    @RequirePlatformRole
     @DeleteMapping("/dlq")
     public Map<String, Object> purge() {
         Map<String, Object> result = new LinkedHashMap<>();

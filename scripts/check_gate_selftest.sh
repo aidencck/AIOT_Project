@@ -40,7 +40,7 @@ if [ -z "$GATE_RUNNABLE" ]; then
 fi
 
 # 本脚本实现了注入口的维度（与 SSOT 交集须完整，否则判漂移）
-IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure api_doc api_route api_error_code user_task_closure findings_triage static_xss"
+IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure metering_closure api_doc api_route api_error_code user_task_closure user_journey_closure findings_triage static_xss"
 
 backup_file()  { cp "$1" "$1.selftest.bak"; }
 restore_file() { [ -f "$1.selftest.bak" ] && mv "$1.selftest.bak" "$1"; }
@@ -118,6 +118,16 @@ t2,n=re.subn(r"(\*\s*)\[x\](\s*\*\*任务\s*1\.1)", r"\g<1>[ ]\g<2>", t, count=1
 assert n==1,"未匹配任务 1.1 勾选态"
 p.write_text(t2,encoding="utf-8")' \
         "bash scripts/check_capability_closure.sh" 1 ;;
+    metering_closure)
+      # 从计费实现类移除 computeBill 方法名 → check_metering.sh 的 billing_method_missing
+      # 断言应触发 RC=1（治「计量/计费/账单三件套回退」开环：能力声明闭环但守护门禁失效）
+      run_case metering_closure "aiot-device-service/src/main/java/com/aiot/device/service/impl/BillingServiceImpl.java" '
+import pathlib
+p=pathlib.Path("aiot-device-service/src/main/java/com/aiot/device/service/impl/BillingServiceImpl.java")
+t=p.read_text(encoding="utf-8")
+assert "computeBill" in t,"未匹配 computeBill 锚点"
+p.write_text(t.replace("computeBill","__selftest_removed__"),encoding="utf-8")' \
+        "bash scripts/check_metering.sh" 1 ;;
     api_doc)
       # 向派生索引 docs/api_index.md 注入一条虚构端点 → check_api_doc_drift.sh 的
       # GHOST 维度应触发 RC=1（治「文档虚构 /api/... 端点」漂移）
@@ -162,6 +172,19 @@ assert t is not None,"无含 evidence 的任务"
 t["evidence"][0]={"kind":"test_file","ref":"scripts/__selftest_ghost__.sh"}
 p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")' \
         "bash scripts/check_user_task_closure.sh" 1 ;;
+    user_journey_closure)
+      # 把旅程首个阶段的任务引用改为不存在的任务 id → 悬空引用 →
+      # check_user_journey_closure.sh 的 J1 TASK_REF 应触发 RC=1
+      # （治「用户旅程阶段引用悬空任务/能力 / 旅程与实际任务脱节」）
+      run_case user_journey_closure ".trae/governance/user-journey-register.json" '
+import json,pathlib
+p=pathlib.Path(".trae/governance/user-journey-register.json"); d=json.loads(p.read_text(encoding="utf-8"))
+j=(d.get("journeys") or [])[0]
+s=(j.get("stages") or [])[0]
+assert s.get("tasks"),"首个阶段无 tasks"
+s["tasks"]=["__SELFTEST_NO_SUCH_TASK__"]
+p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")' \
+        "bash scripts/check_user_journey_closure.sh" 1 ;;
     findings_triage)
       # 把 F1 的裁决列由合法枚举值改为非法值 → check_findings_triage.sh 的
       # F0 SCHEMA（decision 不在枚举）应触发 RC=1
