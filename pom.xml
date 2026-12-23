@@ -78,7 +78,7 @@
         <!-- Maven Failsafe集成测试插件的版本，负责执行 *IT 集成测试 -->
         <maven.failsafe.version>3.5.4</maven.failsafe.version>
         <!-- Maven Jar打包插件的版本，负责将项目编译后的字节码打包为jar文件 -->
-        <maven.jar.version>3.5.0</maven.jar.version>
+        <maven.jar.version>3.5.1</maven.jar.version>
         <!-- Maven Install安装插件的版本，负责将构建好的jar安装到本地Maven仓库 -->
         <maven.install.version>3.1.4</maven.install.version>
         <!-- Maven Deploy部署插件的版本，负责将构建好的jar部署到远程Maven仓库 -->
