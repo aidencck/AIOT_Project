@@ -101,7 +101,7 @@
         <!-- SpringCloud微服务框架版本：2025.0.3 与 Boot 3.5.x 对齐（2023.0.x 仅适用于 Boot 3.2.x） -->
         <spring-cloud.version>2025.0.3</spring-cloud.version>
         <!-- Spring Cloud Alibaba 框架版本：2025.0.0.0 与 Spring Cloud 2025.0.x / Boot 3.5.x 适配 -->
-        <spring-cloud-alibaba.version>2025.0.0.0</spring-cloud-alibaba.version>
+        <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
         <!-- Spring Framework 版本：显式钉到 6.2.19（6.2.x 线最新补丁），修复 spring-webmvc CVE-2026-41842（要求 >=6.2.19）
              / CVE-2026-41845 与 CVE-2024-38816/38819；与 Boot 3.5.x（同为 6.2.x 线）完全兼容。 -->
         <spring-framework.version>6.2.19</spring-framework.version>
