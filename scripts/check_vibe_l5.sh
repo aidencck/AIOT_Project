@@ -93,8 +93,10 @@ add("P5", "RUNTIME_GATE", has_smoke and wired_cli,
     f"verify_app_smoke.sh={has_smoke} aiotctl_wired={wired_cli}")
 
 # P6 治理确定性门禁实跑
-rc6 = run(["bash", "scripts/check_vibe_gates.sh", "--ci"])
-add("P6", "GOVERNANCE_GREEN", rc6 == 0, f"check_vibe_gates --ci rc={rc6}")
+# .trae/status_snapshot.json 为运行时产物（.gitignore 忽略）→ CI 检出缺失，
+# 须先 --refresh 由 gen_status_snapshot.sh 重生成再断言（与 ci-cd.yml 治理门禁步骤口径一致）。
+rc6 = run(["bash", "scripts/check_vibe_gates.sh", "--ci", "--skip-baseline", "--refresh"])
+add("P6", "GOVERNANCE_GREEN", rc6 == 0, f"check_vibe_gates --ci --refresh rc={rc6}")
 
 # P7 度量闭环（跑一次再判序列存在 + 趋势不劣化）
 rc7 = run(["bash", "scripts/vibe_metrics.sh", "--assert"]) if (root / "scripts/vibe_metrics.sh").exists() else 1

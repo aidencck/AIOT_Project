@@ -165,12 +165,15 @@ class VerifyExportTest(unittest.TestCase):
         normalized = self.module.normalize_row(
             {
                 "id": 99,
+                "is_deleted": 0,
                 "contextSnapshot": '{"b":2,"a":1}',
                 "diagnosisResult": '{"summary":"ok","confidence":0.9}',
             }
         )
 
         self.assertNotIn("id", normalized)
+        # is_deleted 为持久层逻辑删除标记（V1_1_19__ai_soft_delete.sql），非 Redis 运行时载荷字段
+        self.assertNotIn("is_deleted", normalized)
         self.assertEqual({"a": 1, "b": 2}, normalized["context_snapshot"])
         self.assertEqual({"summary": "ok", "confidence": 0.9}, normalized["diagnosis_result"])
 

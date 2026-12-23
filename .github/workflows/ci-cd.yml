@@ -332,6 +332,8 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # 显式指定仓库根 .gitleaks.toml（inherit 官方默认规则 + 已核实误报豁免），避免依赖隐式自动发现
+          GITLEAKS_CONFIG: .gitleaks.toml
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -867,8 +869,8 @@ jobs:
               wait "${pid}" 2>/dev/null || true
             done
             if [[ "${infra_started}" == "1" ]]; then
-              docker compose stop mysql redis >/dev/null 2>&1 || true
-              docker compose rm -f mysql redis >/dev/null 2>&1 || true
+              docker compose stop mysql redis nacos >/dev/null 2>&1 || true
+              docker compose rm -f mysql redis nacos >/dev/null 2>&1 || true
             fi
           }
           trap cleanup EXIT
@@ -877,10 +879,12 @@ jobs:
             if [[ "${infra_started}" == "1" ]]; then
               return
             fi
-            echo "Starting infra services: mysql/redis ..."
-            docker compose up -d mysql redis
+            echo "Starting infra services: mysql/redis/nacos ..."
+            docker compose up -d mysql redis nacos
             for _ in $(seq 1 60); do
-              if docker exec aiot-mysql mysqladmin ping -h localhost -uroot -p"${MYSQL_PASSWORD}" --silent; then
+              if docker exec aiot-mysql mysqladmin ping -h localhost -uroot -p"${MYSQL_PASSWORD}" --silent \
+                && verify::tcp 127.0.0.1 8848 2 \
+                && verify::tcp 127.0.0.1 9848 2; then
                 infra_started="1"
                 echo "Infra services are ready."
                 return
@@ -936,10 +940,12 @@ jobs:
           # 预编译安装：确保 aiot-common 等兄弟依赖在全新 runner 中可解析
           mvn -B -pl "${MODULES}" -am -DskipTests -Djacoco.skip=true install --file pom.xml
 
+          # 全部业务服务 depends_on 均含 nacos（服务发现），多数需 mysql/redis；且冒烟在宿主运行
+          # （非容器网络内），故而非仅 needs_infra=true 的服务需要 infra —— gateway/mqtt-adapter/
+          # data-parser 的 needs_infra 为 false 但仍依赖 nacos，必须先行起全量 infra。
+          start_infra_if_needed
+
           for module in $(service::list); do
-            if [[ "$(service::needs_infra "${module}")" == "true" ]]; then
-              start_infra_if_needed
-            fi
             run_runtime_smoke "${module}" "$(service::port "${module}")" "$(service::runtime_env "${module}")"
           done
 

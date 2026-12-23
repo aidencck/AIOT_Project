@@ -1,0 +1,20 @@
+# AIOT Cloud — gitleaks 配置
+# 继承官方默认规则集，仅叠加「已逐条人工核实」的误报豁免；不新增、不放宽任何检测规则。
+title = "AIOT Cloud gitleaks config"
+
+[extend]
+useDefault = true
+
+# 全局误报豁免：7 处均经核实为非凭据（单测固定占位 / 文档示例 / 指标名）
+# 说明：gitleaks generic-api-key 规则对「高熵赋值」误报，以下锚点均为可公开的字面量。
+[allowlist]
+description = "已核实误报：单测固定 JWT 占位、文档示例 token、Prometheus/Grafana 指标名"
+
+regexes = [
+    # ① 4 个 WebMvcTest 共用的固定 JWT 占位（32 hex 字面量，非真实凭据）
+    '''0123456789abcdef0123456789abcdef''',
+    # ② 文档 api_home_service.md 中已截断的示例 JWT
+    '''eyJhbGciOiJIUzI1\.\.\.''',
+    # ③ Prometheus 记录规则名 / Grafana 面板表达式，被 generic-api-key 误判为密钥
+    '''aiot:auth:deny_ratio_5m''',
+]

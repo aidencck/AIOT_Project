@@ -17,7 +17,9 @@ KEY_FIELDS = {
     "cases": "case_id",
 }
 
-IGNORED_FIELDS = {"id"}
+# 仅比对运行时载荷语义字段：id 为自增主键，is_deleted 为持久层逻辑删除标记
+# （V1_1_19__ai_soft_delete.sql，NOT NULL DEFAULT 0），二者均非 Redis 运行时载荷字段。
+IGNORED_FIELDS = {"id", "is_deleted"}
 JSON_TEXT_FIELDS = {"context_snapshot", "diagnosis_result"}
 
 FIELD_ALIASES = {
