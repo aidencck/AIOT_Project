@@ -465,7 +465,7 @@ jobs:
                   pair = re.split(r"[:=]", striped, maxsplit=1)
                   key = pair[0].strip() if pair else ""
                   value = pair[1].strip() if len(pair) > 1 else ""
-                  # 跳过模板/占位值（Helm {{ .Values.x }}、shell ${X}/${{ }}）：
+                  # 跳过模板/占位值（Helm 双花括号 .Values 表达式、shell ${X}、CI 占位变量）：
                   # 仅判「硬编码字面量」，模板表达式非弱密钥，避免误报（如 k8s helm _secrets.yaml）。
                   if "{{" in value or "${" in value:
                       continue
