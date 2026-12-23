@@ -114,7 +114,7 @@
         <!-- MyBatis-Plus持久层框架版本，对MyBatis的增强框架，简化数据库操作 -->
         <mybatis-plus.version>3.5.5</mybatis-plus.version>
         <!-- MySQL数据库驱动版本：升级到 8.4.0（>=8.2.0），修复 CVE-2023-22102 -->
-        <mysql.version>8.4.0</mysql.version>
+        <mysql.version>26.10.0</mysql.version>
         <!-- SpringDoc OpenAPI文档工具版本，保持基线 2.5.0（与 Boot 3.x 适配） -->
         <springdoc.version>2.5.0</springdoc.version>
         <!-- Tomcat 内嵌容器版本：显式钉到 10.1.62（>=10.1.62），修复 CVE-2026-118028/55276/65182/
