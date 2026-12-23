@@ -179,10 +179,10 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1536M
+          memory: 1024M
         reservations:
           cpus: '0.5'
-          memory: 384M
+          memory: 320M
 
   aiot-admin-web:
     image: ghcr.io/aidencck/aiot-java/aiot-admin-web:${IMAGE_TAG:-main}
@@ -244,10 +244,10 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1152M
+          memory: 1024M
         reservations:
           cpus: '0.5'
-          memory: 384M
+          memory: 320M
 
   aiot-auth-service:
     image: ghcr.io/aidencck/aiot-java/aiot-auth-service:${IMAGE_TAG:-main}
@@ -284,10 +284,10 @@ services:
       resources:
         limits:
           cpus: '3.0'
-          memory: 2304M
+          memory: 1280M
         reservations:
           cpus: '0.75'
-          memory: 576M
+          memory: 384M
 
   aiot-home-service:
     image: ghcr.io/aidencck/aiot-java/aiot-home-service:${IMAGE_TAG:-main}
@@ -323,10 +323,10 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1152M
+          memory: 1024M
         reservations:
           cpus: '0.5'
-          memory: 384M
+          memory: 320M
 
   aiot-rule-engine:
     image: ghcr.io/aidencck/aiot-java/aiot-rule-engine:${IMAGE_TAG:-main}
@@ -362,10 +362,10 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 1152M
+          memory: 1024M
         reservations:
           cpus: '0.5'
-          memory: 384M
+          memory: 320M
 
   aiot-mqtt-adapter:
     image: ghcr.io/aidencck/aiot-java/aiot-mqtt-adapter:${IMAGE_TAG:-main}
@@ -395,10 +395,10 @@ services:
       resources:
         limits:
           cpus: '0.75'
-          memory: 768M
+          memory: 640M
         reservations:
           cpus: '0.2'
-          memory: 144M
+          memory: 192M
 
   aiot-data-parser:
     image: ghcr.io/aidencck/aiot-java/aiot-data-parser:${IMAGE_TAG:-main}
@@ -427,10 +427,10 @@ services:
       resources:
         limits:
           cpus: '0.75'
-          memory: 768M
+          memory: 640M
         reservations:
           cpus: '0.2'
-          memory: 144M
+          memory: 192M
 
   aiot-shadow-service:
     image: ghcr.io/aidencck/aiot-java/aiot-shadow-service:${IMAGE_TAG:-main}
@@ -459,10 +459,10 @@ services:
       resources:
         limits:
           cpus: '1.2'
-          memory: 1152M
+          memory: 1024M
         reservations:
           cpus: '0.3'
-          memory: 192M
+          memory: 320M
 
   # ---- 可观测性栈（单一事实源：仅在此处定义镜像/配置/健康探针，env overlay 只做端口暴露）----
   prometheus:

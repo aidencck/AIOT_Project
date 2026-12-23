@@ -1,0 +1,11 @@
+{
+  "asset_type": "feature_callout",
+  "channel": "amazon,taobao,web",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3 (P3,P4)",
+  "prompt_ref": "genimg:callout-secure-stream-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "签名认证安全接入 · 可靠事件流不丢消息",
+  "caption_en": "Signed secure onboarding · reliable no-loss stream"
+}

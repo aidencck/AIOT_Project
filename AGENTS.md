@@ -6,7 +6,7 @@
 ./aiotctl test <suite>      # G2 测试：communication|e2e|webhook|mqtt|shadow
 ```
 
-> 跨工具根规则入口（Trae / Codex / Cursor / OpenCode 共读）。红线正文见 `.cursorrules`（唯一执行口径）；治理体系见 `.trae/`。
+> 跨工具根入口（AGENTS.md 开放标准，Codex / Cursor / Copilot / Gemini / Jules / Aider 原生读）。**指令优先级**：系统/用户规则 > 最近 AGENTS.md > 本文件 > 被链文档；其它工具专属文件（如 `CLAUDE.md`）仅作指针镜像，禁复制成第二事实源。**首读顺序（60 秒）**：本段命令 → §1 事实 → §2 优先级 → §4 红线（正文见 `.cursorrules`，唯一执行口径）；治理体系见 `.trae/`。
 > 硬门禁：本文件 ≤ 200 行 + 首 10 行含上述 3 条命令 + 含 `.cursorrules` 指针且红线 5 域一致（由 `scripts/check_vibe_gates.sh` 校验，阈值 SSOT = `.trae/governance/gates.json`）。
 
 ## 0. 治理三视图（系统论 / 控制论 / 信息论投影）
@@ -17,7 +17,6 @@
 
 | 控制构件 | 项目机制 | 机械锚点（阈值 SSOT = `gates.json`） | 失效判据（否证动作） |
 |---|---|---|---|
-| 被控对象 plant | 代码库 + 治理资产（`AGENTS.md` / `.cursorrules` / `.trae`） | — | — |
 | 设定值 setpoint | 阈值 / 词表 / 域清单 / 边界 glob 唯一来源 | `.trae/governance/gates.json` | 脚本内硬编码阈值 → `check_gate_first.sh` rc=1 |
 | 传感器 sensor | 状态向量（风险 / 里程碑 / git / CI / 债务） | `gen_status_snapshot.sh` | 快照缺字段或不可重生成 → `check_vibe_gates.sh` rc=1 |
 | 采样节律 | 控制环周期 = `snapshot.freshness_hours`（24h） | `check_vibe_gates.sh --require-fresh` | `age > 阈值` → L0 拒入 L1（止损优先） |
@@ -53,12 +52,12 @@
 
 **不变式 S1**：**先收窄边界再谈自治**——并行任务 > 1 时必用独立 `git worktree`（§7），否则耦合写即系统失稳；治理只治「SSOT 与责任单元」两个杠杆点，不治表象。
 
-### 0.4 三视图收敛（一句话）
+### 0.4 三视图收敛 + 角色视角（产品 / 技术 / 架构共享同一门禁闭环）
 
-- **定方向**（系统论）：定边界与杠杆 → 只改 SSOT 与责任单元。
-- **建机制**（控制论）：每个阈值必须有「传感器 + 比较器 + 执行器 + 失效判据」四件套。
-- **卡结果**（信息论）：一切口径单源可校验，模糊噪声归零。
-- **共用验收**：`bash scripts/check_vibe_gates.sh` + `check_vibe_l5.sh` + `vibe_metrics.sh --assert` 三条全绿。
+- **定方向**（系统论）：定边界与杠杆 → 只改 SSOT 与责任单元。**建机制**（控制论）：每阈值须「传感器 + 比较器 + 执行器 + 失效判据」四件套。**卡结果**（信息论）：口径单源可校验，模糊噪声归零。**共用验收** = `check_vibe_gates.sh` + `check_vibe_l5.sh` + `vibe_metrics.sh --assert` 三条全绿。
+- **产品总监**：能力/用户任务闭环与商业计量 → 首读 `.agents/product-strategy.md`·`capability-register.json`·`user-task-register.json` → 判据 `check_capability_closure.sh`·`check_user_task_closure.sh`（closed⟺声明∧证据∧入口）。
+- **技术总监**：交付门禁/发布回滚/可观测与成本 → 首读 §6 Gate 表·`check_vibe_l5.sh`·`vibe_metrics.sh` → 判据 G0–G7 全绿 + `vibe_metrics --assert` 防劣化。
+- **架构师**：边界可剥离/分层/契约/ADR → 首读 `services.json`·`edge/contracts/*.schema.json`·`docs/adr/*` → 判据 `check_layering.sh`·`check_spec_review_gate.sh`·`check_adr_gate.sh`。
 
 ## 1. 项目事实（30 秒）
 
@@ -79,7 +78,7 @@
 1. 先确认 AC（`docs/sprints/*`）；无 AC 先补模板。**产品能力任务**须先对齐 `.trae/governance/capability-register.json`（capability id + 任务号），完成即同步注册表/项目状态/能力矩阵。
 2. 先测后码：先写 JUnit5 + Mockito 骨架（成功/失败/边界/越权/并发），允许初始失败。
 3. 实现至测试全绿；核心方法注释标 `// Implements [AC-ID]`。
-4. DoD：单测全绿 + AC 清单勾选完成。
+4. DoD：单测全绿 + AC 清单勾选完成。**诚实门禁**：未实测不得声称「已通过」；未验证项标注 `NOT VERIFIED` 并附复现命令（给 Agent 诚实出口，防「我跑了」式幻觉）。
 
 ## 4. 必守红线（指针，正文见 `.cursorrules`）
 
@@ -91,7 +90,7 @@
 
 ## 5. 治理资产根图（L4 治理 / L1 策略 / L2 执行 / L3 工具）
 
-> 根 = 基线四子系统（`check_trae_baseline.sh` 四接触点，TOTAL=63/63）。**每个资产必须绑定「守护门禁 + 度量字段 + 失效判据」三件套**；只挂存在性、无机械守护的仅算素材（如 `.trae/documents/`），不入治理根（对齐 §0 与 GATE-FIRST）。
+> 根 = 基线四子系统（`check_trae_baseline.sh` 四接触点，TOTAL=64/64）。**每个资产必须绑定「守护门禁 + 度量字段 + 失效判据」三件套**；只挂存在性、无机械守护的仅算素材（如 `.trae/documents/`），不入治理根（对齐 §0 与 GATE-FIRST）。
 
 ### 5.1 根 L4 · 治理层（SSOT / 规则 / 门禁 / 知识）
 
@@ -110,11 +109,11 @@
 | `.trae/reports/spec-review-*.md` | 边界变更 AC 对齐报告 | `check_spec_review_gate.sh` | `SPEC_REVIEW_COVER=100%` | code |
 | `.trae/sources/INDEX.md` · `.trae/documents/*.md` | 资产索引 / 规划素材 | `check_trae_baseline.sh`（仅存在性） | — | human（素材，不入根） |
 
-### 5.2 根 L1 · 策略层（项目 Skill · 9 个，白名单=SSOT）
+### 5.2 根 L1 · 策略层（项目 Skill · 10 个，白名单=SSOT）
 
 | 资产 | 定位 | 守护门禁 | 度量字段 |
 |---|---|---|---|
-| `aiot-remote-dev` | 远程运维（G0–G7 全生命周期） | `check_trae_baseline.sh` 本机↔仓库副本 `diff=0` | 口径漂移度=0 |
+| `aiot-remote-dev` · `aiot-github-ops` | 运维（G0–G7）/ GitHub 连接器统一入口（MCP/gh CLI 通道） | `check_trae_baseline.sh`（白名单 + remote-dev 副本 `diff=0`）+ `check_gate_first.sh` | 口径漂移度=0 / `gate_first_coverage` |
 | `aiot-security-audit` · `aiot-consistency` · `aiot-schema-validator` | 只读分析（安全 / 幂等 / schema 契约） | `check_vibe_gates.sh` fuzzy（SKILL.md 入扫描）+ `check_gate_first.sh` | `fuzzy_hits` / `gate_first_coverage` |
 | `aiot-test-coverage` · `aiot-system-boundary` | 只读分析（测试缺口 / 边界可剥离） | 同上 | 同上 |
 | `product-agent` · `product-prototype` · `project-doc-agent` | 产品 / 原型 / 文档产出 | 同上 | 同上 |
@@ -131,9 +130,9 @@
 
 | 资产 | 定位 | 守护门禁 | 度量字段 |
 |---|---|---|---|
-| `mcp_Memory` · `mcp_Sequential_Thinking` · `mcp_GitHub` | 记忆 / 顺序思考 / 仓库协作 | `check_trae_baseline.sh` L3：场景目录 + `SERVER_METADATA.json` + `tools/*.json` | 四子系统 63/63 |
-| `scripts/check_*.sh`（21 门禁/巡检） | 机械锚点本体（比较器 / 执行器） | `check_gate_selftest.sh`（否证实跑）+ `check_gate_first.sh` | 否证 11/11 |
-| `scripts/gen_*.sh` · `gen_topology.py` | SSOT 生成器（派生端拓扑 / 快照） | `gen_topology.py --check` + 快照可重生成断言 | — |
+| `mcp_Memory` · `mcp_Sequential_Thinking` · `mcp_GitHub` | 记忆 / 顺序思考 / 仓库协作 | `check_trae_baseline.sh` L3：场景目录 + `SERVER_METADATA.json` + `tools/*.json` | 四子系统 64/64 |
+| `scripts/check_*.sh`（28 门禁/巡检） | 机械锚点本体（比较器 / 执行器） | `check_gate_selftest.sh`（否证实跑）+ `check_gate_first.sh` | 否证 12/12 |
+| `scripts/gen_*.sh` · `gen_topology.py` · `gen_api_manifest.py` · `perf/assert_perf_gate.py` | SSOT 生成器 + 断言本体（拓扑 / 快照 / API manifest / 性能判据） | `gen_topology.py --check` · `gen_api_manifest.py --check` + 快照可重生成 + G7 性能 `status=passed` | — |
 | `check_vibe_l5.sh` · `vibe_metrics.sh` | 顶层裁决（L5 判据 / 防劣化） | 自跑常绿 + CI 接线（`check_vibe_l5.sh` P9） | `governance_landing_ratio` |
 | `edge/contracts/*.schema.json` | 事件/DTO 契约（边界类） | `schema-validator` + `check_spec_review_gate.sh`（边界 glob） | `SPEC_REVIEW_COVER` |
 
@@ -181,17 +180,16 @@
 
 ## 9. 治理门禁自检
 
+> 全量确定性门禁 = `scripts/check_*.sh` 共 28 个；下为编排必跑集（按域分组，组内以 `;` 串联、各自独立执行），其余按变更域触发（见 `.trae/checklists/GATE_FIRST.md`）。
+
 ```bash
-bash scripts/check_trae_baseline.sh               # .trae 四子系统完整性
-bash scripts/check_vibe_gates.sh                  # 根规则/快照/模糊门禁（阈值 SSOT=governance/gates.json）
-bash scripts/check_vibe_gates.sh --require-fresh   # 编排 L0 入口：断言快照 age ≤ 24h
-bash scripts/check_spec_review_gate.sh            # 边界类变更必须有 AC 对齐报告
-bash scripts/check_gate_first.sh                   # 治理类变更必须带「谓词+门禁脚本+度量字段」三件套
-bash scripts/check_adr_gate.sh                     # 边界类变更必须留 ADR（docs/adr/）
-bash scripts/check_code_doc_drift.sh               # 代码↔文档漂移=0（端口/服务表/成熟度/服务职责）
-bash scripts/check_risk_register.sh && bash scripts/check_findings_triage.sh   # 风险库状态列 / 执行期发现 F 行台账（发现→裁决→回写）
-bash scripts/check_gate_selftest.sh               # 元门禁：runnable 维度否证实跑（防空壳门禁刷分）
-bash scripts/check_agent_spec.sh                  # Agent 定义规格（frontmatter/tools/注册表）合规率=100%
+bash scripts/check_trae_baseline.sh; bash scripts/check_vibe_gates.sh; bash scripts/check_vibe_gates.sh --require-fresh   # 基线/根规则/模糊/快照
+bash scripts/check_gate_first.sh; bash scripts/check_spec_review_gate.sh; bash scripts/check_adr_gate.sh                  # 治理/边界三件套
+bash scripts/check_code_doc_drift.sh; bash scripts/check_api_doc_drift.sh; bash scripts/check_api_route_coverage.sh; bash scripts/check_error_code_doc.sh   # 代码↔文档漂移
+bash scripts/check_capability_closure.sh; bash scripts/check_user_task_closure.sh; bash scripts/check_risk_register.sh; bash scripts/check_findings_triage.sh   # 闭环（能力/用户任务/风险/发现）
+bash scripts/check_agent_spec.sh; bash scripts/check_frontend_gate.sh; bash scripts/check_key_semantics.sh; bash scripts/check_gate_selftest.sh   # Agent 规格/前端/键语义/元门禁否证
+bash scripts/check_host_harness.sh; bash scripts/check_layering.sh; bash scripts/check_memory_health.sh; bash scripts/check_vibe_l5.sh   # 宿主 Harness/分层/记忆/L5 裁决
+bash scripts/check_ci_health.sh; bash scripts/check_memory_budget.sh; bash scripts/check_alert_delivery.sh; bash scripts/check_tenant_coverage.sh; bash scripts/check_ha_readiness.sh   # 产品就绪（PRD §7：CI/预算/触达/租户/HA）
 ```
 
 ## 10. 安全约束

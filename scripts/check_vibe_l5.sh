@@ -111,8 +111,9 @@ add("P8", "FRONTEND_GATE", (root / "scripts/check_frontend_gate.sh").exists(),
 wired = (("check_vibe_gates" in precommit) and ("check_vibe_gates" in ci)
          and ("check_spec_review_gate" in ci) and ("check_gate_first" in ci)
          and ("check_adr_gate" in ci) and ("check_code_doc_drift" in ci)
-         and ("check_capability_closure" in ci))
-add("P9", "GATE_WIRED", wired, "pre-commit + ci-cd.yml（vibe_gates/spec_review/gate_first/adr/drift/capability_closure）")
+         and ("check_capability_closure" in ci) and ("check_xss_static" in ci)
+         and ("check_xss_static" in precommit))
+add("P9", "GATE_WIRED", wired, "pre-commit + ci-cd.yml（vibe_gates/spec_review/gate_first/adr/drift/capability_closure/xss_static）")
 
 # P10 运行时证据（结构态默认不强制）
 timeline = read("scripts/.release_state/gates/timeline.jsonl")

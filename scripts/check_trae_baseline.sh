@@ -93,13 +93,13 @@ REQUIRED_FILES=(
   ".trae/knowledge/known-risks.md"
 )
 
-REQUIRED_SKILLS=(aiot-remote-dev aiot-security-audit aiot-consistency aiot-schema-validator aiot-test-coverage aiot-system-boundary product-agent product-prototype project-doc-agent)
+REQUIRED_SKILLS=(aiot-remote-dev aiot-github-ops aiot-security-audit aiot-consistency aiot-schema-validator aiot-test-coverage aiot-system-boundary product-agent product-prototype project-doc-agent)
 
 REQUIRED_AGENTS=(test-coverage-analyzer schema-validator security-auditor system-boundary-analyzer consistency-analyzer vibe-ops-master prototype-designer spec-reviewer)
 
 REQUIRED_MCPS=(mcp_Memory mcp_Sequential_Thinking mcp_GitHub)
 
-# 总数 = 目录7 + 文件12 + Skill9 + remote-dev副本1 + Agent(存在+契约+cite)8*3 + 场景目录1 + MCP 3*3
+# 总数 = 目录7 + 文件12 + Skill10 + remote-dev副本1 + Agent(存在+契约+cite)8*3 + 场景目录1 + MCP 3*3
 # CI 模式：remote-dev 副本 / 场景目录 / MCP 为本机依赖，不计入
 if [ "$CI_MODE" -eq 1 ]; then
   TOTAL=$(( ${#REQUIRED_DIRS[@]} + ${#REQUIRED_FILES[@]} + ${#REQUIRED_SKILLS[@]} + ${#REQUIRED_AGENTS[@]}*3 ))

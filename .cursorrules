@@ -142,7 +142,14 @@
 - **重试风暴**：无退避、无上限、无熔断的重试；跨服务调用缺超时仍重试。
 - **God component**：单类/单组件承载多职责（Controller 内做业务编排；Vue 单文件 >400 行且混多域逻辑）。
 
-> **系统闭环**：验证器 = `security-auditor` Agent（命中即 High）+ §2/§3 单测；度量 = High 项数（单调下降至 0）。
+### 10.1 本仓库特有反模式（逐条对应 `known-risks.md` 风险号）
+> 以下 4 条为**本仓库实测踩坑型**（每条绑定 `known-risks.md` 风险号 + 机械门禁/落地纪律），命中即计为 `security-auditor` 或对应只读 Agent 的 **High** 项。
+- **静态管理页 XSS**：`static/admin/**/*.js` 内 `innerHTML/outerHTML/insertAdjacentHTML` 的模板插值必须经 `escapeHtml()`（或已登记安全形态）包裹，禁止直接插成员表达式。判据：`static_xss_unescaped = 0`（`known-risks.md` S3；门禁 `scripts/check_xss_static.sh`）。
+- **二类 Redis 键前缀错配**：以全局唯一 `deviceId/identity` 为标识的键（`device:shadow:*`、`auth:revoked`、`device:status`、`auth:credential*`）必须走 `RedisUtils.buildGlobalKey`（恒定前缀、不参与租户感知）；仅**业务租户维度**键才用 `buildKey`。判据：`key_semantics_violations = 0`（`known-risks.md` R6/R7；门禁 `scripts/check_key_semantics.sh`）。
+- **AI 诊断上下文空壳化**：调 LLM 前必须校验场景上下文完整度（`contextCompletenessScore` ≥ 阈值），不足即拒绝调 LLM 并走确定性兜底，禁止用稀疏上下文的推理结果入库或下发。判据：LLM 调用点存在「完整度不足 → 兜底」闭合分支（`known-risks.md` R1）。
+- **Stream 消费者无背压**：新增 Redis Stream 消费者必须接入 PEL 积压监控 + 上限治理（`max-attempts`/DLQ/`XTRIM`），禁止无背压的裸消费。判据：新消费者注册积压指标（`aiot.stream.*`）且配置上限（`known-risks.md` R2）。
+
+> **系统闭环**：验证器 = `security-auditor` Agent（命中即 High）+ §2/§3 单测 + `scripts/check_xss_static.sh` / `scripts/check_key_semantics.sh`；度量 = High 项数（单调下降至 0）。
 
 ## 11. 治理变更门禁先行（GATE_FIRST）
 - 对「托管事实」的治理变更（`.trae/{checklists,agents,skills,templates}`、`.trae/governance/gates.json`、`scripts/check_*.sh`、`scripts/gen_*.sh`）必须先产出三件套： ①**可判定谓词**（含算符，禁模糊词）②**门禁脚本指针** ③**度量字段**；三者齐才允许合并。

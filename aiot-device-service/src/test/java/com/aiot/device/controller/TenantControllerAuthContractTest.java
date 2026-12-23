@@ -7,6 +7,7 @@ import com.aiot.device.dto.TenantMemberAddReq;
 import com.aiot.device.dto.TenantMemberRoleUpdateReq;
 import com.aiot.device.dto.TenantUpdateReq;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -14,6 +15,7 @@ import java.lang.reflect.Method;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -69,6 +71,22 @@ class TenantControllerAuthContractTest {
         RequestMapping mapping = InternalTenantController.class.getAnnotation(RequestMapping.class);
         assertNotNull(mapping);
         assertEquals("/api/v1/internal/tenants", mapping.value()[0]);
+    }
+
+    @Test
+    void selfServiceEndpointShouldNotRequirePlatformRole() throws Exception {
+        Method selfService = TenantController.class.getMethod("selfServiceCreateTenant", TenantCreateReq.class);
+
+        // Implements [T2]：自助开通仅需登录态，不得携带 @RequirePlatformRole
+        assertNull(selfService.getAnnotation(RequirePlatformRole.class),
+                "自助开通端点不得要求平台角色");
+        PostMapping postMapping = selfService.getAnnotation(PostMapping.class);
+        assertNotNull(postMapping, "自助开通端点必须为 POST");
+        assertEquals("/self-service", postMapping.value()[0]);
+
+        // 回归护栏：既有平台创建租户路径仍要求平台角色（不得削弱）
+        assertNotNull(TenantController.class.getMethod("createTenant", TenantCreateReq.class)
+                .getAnnotation(RequirePlatformRole.class), "创建租户必须仍要求平台角色");
     }
 
     private RequireTenantRole requireTenantRole(Method method) {

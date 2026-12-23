@@ -1,4 +1,15 @@
 version: '3.8'
+#
+# 生产 overlay —— 单节点 profile（single-node-profile）
+# ------------------------------------------------------------------
+# 交付形态：单节点 docker compose（-f compose.base.yml -f compose.prod.yml），
+# 仅做环境变量/端口覆盖，不承载横向副本。
+# HA 多副本 / HPA 的权威承载路径 = k8s/helm：
+#   k8s/helm/values.yaml 关键服务 replicas>=2 且 hpa.enabled=true
+#   （模板 k8s/helm/templates/services.yaml 含 autoscaling/v2 HPA）。
+# 本文件显式标注 single-node-profile，禁止将其误当 HA 交付路径
+# （对齐 known-risks R10 与 AC-P1-02；机检判据 = scripts/check_ha_readiness.sh）。
+# ------------------------------------------------------------------
 
 services:
 

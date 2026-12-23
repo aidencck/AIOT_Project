@@ -95,7 +95,9 @@
       { "id": "user_task_closure", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_user_task_closure.sh（用户任务注册表 entry 可达 ∧ evidence 可达 ∧ status 自洽 ∧ must_have 能力锚定 ∧ 非内部端点全覆盖） + CI user-task-closure-guard",
         "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh user_task_closure", "expect_rc": 1, "runnable": true } },
       { "id": "findings_triage", "declared": true, "mechanized": true, "anchor": "human", "gate": "check_findings_triage.sh（执行期发现台账 F0 SCHEMA / F1 DECISION / F2 EVIDENCE / F3 LEDGER） + CI trae-memory-baseline",
-        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh findings_triage", "expect_rc": 1, "runnable": true } }
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh findings_triage", "expect_rc": 1, "runnable": true } },
+      { "id": "static_xss", "declared": true, "mechanized": true, "anchor": "code", "gate": "check_xss_static.sh（innerHTML/outerHTML/insertAdjacentHTML 模板插值未转义=0） + CI doc-code-drift-guard",
+        "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh static_xss", "expect_rc": 1, "runnable": true } }
     ]
   },
   "drift": {
@@ -281,6 +283,13 @@
       "Task", "Skill", "NotifyUser", "AskUserQuestion", "TodoWrite",
       "get_goal", "create_goal", "update_goal"
     ],
+    "self_evolve": {
+      "_comment": "数据驱动 self-evolving 口径 SSOT：vibe-ops-master L4 第 4 条硬规则参照本段判定「某 Agent 任务完成率+返工率连续 N 轮劣化 → 触发定义迭代 → 回归 eval 分数下降即回滚上一版本」。degradation_window_n=连续劣化轮数阈值；劣化判据=同一轮内 agent_task_completion_rate 较稳定基线下降 且 agent_rework_rate 较基线上升；回滚判据=迭代后 agent_regression_score < 迭代前基线分。版本化=迭代前 git tag agent-def/<name>/v<prev> 或同目录 <name>.v<prev>.bak 备份，回滚即还原。",
+      "degradation_window_n": 3,
+      "metric_fields": ["agent_task_completion_rate", "agent_rework_rate", "agent_regression_score"],
+      "rollback_on_regression": true,
+      "version_backup": "git tag agent-def/<name>/v<prev> 或 <name>.v<prev>.bak"
+    },
     "metric_field": "agent_spec_coverage",
     "gate_script": "scripts/check_agent_spec.sh",
     "ci_job": "trae-memory-baseline"
@@ -321,5 +330,77 @@
     "entity_combos": [["auth", "credential"], ["device", "status"]],
     "metric_field": "key_semantics_violations",
     "negative_test": { "cmd": "bash scripts/check_key_semantics.sh --selftest", "expect_rc": 1, "runnable": false, "reason": "--selftest 构造样例 .buildKey(\"device\",\"shadow:reported\",...) 应 rc=1，对照 .buildGlobalKey(...) 应 rc=0（自证否证能力且不误伤 buildGlobalKey）" }
+  },
+  "static_xss": {
+    "_comment": "静态管理页 XSS 门禁口径 SSOT（治风险 S3：AI 生成代码高频犯型——动态字段直插 innerHTML 未转义，XSS 类缺陷率约人工 2.74×）。scripts/check_xss_static.sh 参照本段扫描静态 JS，禁止在脚本内重复硬编码扫描 glob / sink 词 / 安全前缀 / 安全形态正则。谓词 static_xss_unescaped：凡 `.<sink> =` 或 `.insertAdjacentHTML(` 语句窗口内的模板字面量，其每个顶层 ${expr} 必须命中下列之一否则判违规：①以 safe_call_prefixes 任一开头（转义/受控函数）；②匹配 safe_interp_forms 任一（纯标识符别名 / 字面量三元 / 数值空值守卫）；③内层模板字面量其插值递归满足本谓词。metric_field=static_xss_unescaped（期望 0）。",
+    "gate_script": "scripts/check_xss_static.sh",
+    "scan_glob": "aiot-*/src/main/resources/static/**/*.js",
+    "sink_tokens": ["innerHTML", "outerHTML"],
+    "insert_adjacent_tokens": ["insertAdjacentHTML"],
+    "safe_call_prefixes": ["escapeHtml", "statusClass", "statusText", "otaStatusText"],
+    "safe_interp_forms": [
+      "^[A-Za-z_$][\\w$]*$",
+      "^[\\w.$]+\\s*\\?\\s*\"[^\"]*\"\\s*:\\s*\"[^\"]*\"$",
+      "^[\\w.$]+\\s*\\|\\|\\s*\\d+$"
+    ],
+    "max_violations": 0,
+    "metric_field": "static_xss_unescaped",
+    "_boundary_comment": "诚实边界（非门禁缺陷）：按「表达式形态」判定，不做跨函数数据流分析。开发者若把原始数据先赋给裸别名（const id = x.id）再插值，本门禁不报（须交 aiot-security-audit / security-auditor 人工复核）；门禁治的是「直插成员访问」（如 ${x.id}）这一高频犯型。",
+    "negative_test": { "cmd": "bash scripts/check_gate_selftest.sh static_xss", "expect_rc": 1, "runnable": true }
+  },
+  "ci_health": {
+    "_comment": "产品就绪门禁（AC-P0-01）：scripts/check_ci_health.sh 参照本段校验 .trae/status_snapshot.json → ci_state.last_run 的 conclusion == success 且 headBranch == main（CI 在 main 绿灯）。快照缺失 / ci_state 不可用 / conclusion 非 success / 分支不符 → rc=1。快照由 gen_status_snapshot.sh 采集（gh 尽力而为），非第二事实源。metric_field=ci_state_main_conclusion（期望 success）。",
+    "snapshot": ".trae/status_snapshot.json",
+    "snapshot_field": "ci_state.last_run",
+    "expected_branch": "main",
+    "expected_conclusion": "success",
+    "metric_field": "ci_state_main_conclusion",
+    "gate_script": "scripts/check_ci_health.sh",
+    "ci_job": "product-readiness-guard",
+    "negative_test": { "cmd": "bash scripts/check_ci_health.sh", "expect_rc": 1, "runnable": false, "reason": "把快照 ci_state.last_run.conclusion 置为 failure → check_ci_health.sh 应 rc=1（手动可复现）" }
+  },
+  "memory_budget": {
+    "_comment": "产品就绪门禁（AC-P0-07）：scripts/check_memory_budget.sh 参照本段解析客户最小 profile 单节点业务容器内存上限之和（compose/compose.base.yml 的 deploy.resources.limits.memory 或等价 mem_limit），须 ≤ budget_mib。超预算 / 未解析到任何 memory limit → rc=1。metric_field=min_profile_memory_mib（期望 ≤ 8192）。",
+    "compose_base": "compose/compose.base.yml",
+    "budget_mib": 8192,
+    "metric_field": "min_profile_memory_mib",
+    "gate_script": "scripts/check_memory_budget.sh",
+    "ci_job": "product-readiness-guard",
+    "negative_test": { "cmd": "bash scripts/check_memory_budget.sh", "expect_rc": 1, "runnable": false, "reason": "把任一业务服务 limits.memory 上调至使合计 > 8192MiB → check_memory_budget.sh 应 rc=1（手动可复现）" }
+  },
+  "alert_delivery": {
+    "_comment": "产品就绪门禁（AC-P0-06）：scripts/check_alert_delivery.sh 参照本段校验告警触达链路『规则命中 → 通知派发服务与方法可达 → ≥1 通知通道实现』存在，且若存在触达埋点则断言 P95≤60s / 成功率≥99%（当前无触达指标 → 存在性降级判定，缺埋点即 rc=1）。metric_field=alert_delivery_chain（期望 6/6 且触达埋点存在）。",
+    "dispatch_service": "aiot-rule-engine/src/main/java/com/aiot/rule/notify/NotificationDispatchService.java",
+    "rule_executor": "aiot-rule-engine/src/main/java/com/aiot/rule/service/RuleActionExecutor.java",
+    "metric_scan": "aiot-rule-engine/src/main",
+    "p95_seconds": 60,
+    "success_rate_min": 0.99,
+    "metric_field": "alert_delivery_chain",
+    "gate_script": "scripts/check_alert_delivery.sh",
+    "ci_job": "product-readiness-guard",
+    "negative_test": { "cmd": "bash scripts/check_alert_delivery.sh", "expect_rc": 1, "runnable": false, "reason": "删除 NotificationDispatchService.java 或其 dispatch 方法 → check_alert_delivery.sh 应 rc=1（手动可复现）" }
+  },
+  "tenant_coverage": {
+    "_comment": "产品就绪门禁（AC-P1-01）：scripts/check_tenant_coverage.sh 参照本段扫描 aiot-db-migrator 的 Flyway 迁移 SQL 全部 CREATE TABLE，排除 tenant 主数据表与 flyway_schema_history_* 元数据表后，断言每张业务表均获得 tenant_id 列（内联或 ALTER ADD COLUMN），覆盖须 = coverage_min（100%）。metric_field=tenant_id_coverage（期望 100）。",
+    "migration_dir": "aiot-db-migrator/src/main/resources/db/migration",
+    "exclude_tables": ["tenant", "flyway_schema_history_aiot_cloud", "flyway_schema_history_aiot_home"],
+    "coverage_min": 100,
+    "metric_field": "tenant_id_coverage",
+    "gate_script": "scripts/check_tenant_coverage.sh",
+    "ci_job": "product-readiness-guard",
+    "negative_test": { "cmd": "bash scripts/check_tenant_coverage.sh", "expect_rc": 1, "runnable": false, "reason": "新增一张 CREATE TABLE 业务表但未补 tenant_id → coverage < 100% → check_tenant_coverage.sh 应 rc=1（手动可复现）" }
+  },
+  "ha_readiness": {
+    "_comment": "产品就绪门禁（AC-P1-02）：scripts/check_ha_readiness.sh 参照本段校验生产 HA 就绪。权威判据 = k8s/helm（HA/HPA 真实承载路径）：values.yaml + values-prod.yaml 关键服务 replicas≥min_replicas（2）且 hpa.enabled=true，模板含 autoscaling/v2 HorizontalPodAutoscaler。生产 compose 交付路径（compose/compose.prod.yml + docker-compose.yml）须显式声明部署语义：声明横向副本（replicas/deploy）或显式标注单节点 profile（token single-node-profile，对齐 known-risks R10），禁静默单节点。任一缺口 → rc=1。metric_field=prod_key_services_replicas（期望 ≥2 ∧ HPA 存在）。",
+    "prod_compose": "compose/compose.prod.yml",
+    "helm_values": "k8s/helm/values.yaml",
+    "helm_values_prod": "k8s/helm/values-prod.yaml",
+    "helm_service_template": "k8s/helm/templates/services.yaml",
+    "key_services": ["gateway", "authService", "deviceService", "homeService", "ruleEngine", "shadowService", "mqttAdapter", "dataParser"],
+    "min_replicas": 2,
+    "metric_field": "prod_key_services_replicas",
+    "gate_script": "scripts/check_ha_readiness.sh",
+    "ci_job": "product-readiness-guard",
+    "negative_test": { "cmd": "bash scripts/check_ha_readiness.sh", "expect_rc": 1, "runnable": false, "reason": "把 k8s/helm/values.yaml 任一关键服务 replicas 置 1 或 hpa.enabled=false → check_ha_readiness.sh 应 rc=1（手动可复现）" }
   }
 }

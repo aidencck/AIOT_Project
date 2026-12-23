@@ -1,0 +1,10 @@
+{
+  "asset_type": "android-screenshot",
+  "platform": "android",
+  "locale": "zh-CN,en-US",
+  "width": 1080,
+  "height": 1920,
+  "caption": "端到端指令闭环 / End-to-end command loop.",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3 (P7) (composed device-frame; real app UI [待核实])",
+  "status": "review"
+}

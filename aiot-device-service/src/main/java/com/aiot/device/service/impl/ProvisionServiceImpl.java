@@ -4,6 +4,7 @@ import com.aiot.common.api.ResultCode;
 import com.aiot.common.config.RedisUtils;
 import com.aiot.common.exception.BusinessException;
 import com.aiot.common.security.DeviceSecretCodec;
+import com.aiot.common.tenant.TenantContext;
 import com.aiot.device.dto.DeviceReq;
 import com.aiot.device.dto.DeviceResp;
 import com.aiot.device.dto.ProvisionReq;
@@ -19,6 +20,7 @@ import com.aiot.device.repository.ProductRepository;
 import com.aiot.device.security.HomePermissionService;
 import com.aiot.device.service.DeviceService;
 import com.aiot.device.service.ProvisionService;
+import com.aiot.device.service.TenantActivationService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,6 +63,9 @@ public class ProvisionServiceImpl implements ProvisionService {
 
     @Autowired
     private DeviceSecretCodec deviceSecretCodec;
+
+    @Autowired
+    private TenantActivationService tenantActivationService;
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -141,6 +146,8 @@ public class ProvisionServiceImpl implements ProvisionService {
             ProvisionResp resp = resolveOrCreateProvisioning(payload, req, auditId);
             publishProvisionEvent(DeviceEventType.DEVICE_PROVISION_SUCCEEDED, resp.getGlobalDeviceId(), payload.homeId(), req,
                     auditId, 200, "success");
+            // Implements [T3/GAP-04]：首台设备接入埋点，best-effort 不阻断配网主链路
+            markDeviceProvisionedSafely();
             log.info("Provision exchange success, auditId={}, homeId={}, productKey={}, deviceSn={}, deviceName={}, deviceId={}",
                     auditId, payload.homeId(), req.getProductKey(), requestDeviceSn, requestDeviceName, resp.getGlobalDeviceId());
             return resp;
@@ -233,6 +240,22 @@ public class ProvisionServiceImpl implements ProvisionService {
         resp.setMqttHost(mqttHost);
         resp.setMqttPort(mqttPort);
         return resp;
+    }
+
+    /**
+     * Implements [T3/GAP-04]：上报「首台设备接入」。租户取自请求上下文（网关 X-Tenant-Id）。
+     *
+     * <p>best-effort：依赖缺失或异常一律降级为日志，绝不阻断配网主链路（可关停）。</p>
+     */
+    private void markDeviceProvisionedSafely() {
+        if (tenantActivationService == null) {
+            return;
+        }
+        try {
+            tenantActivationService.markDeviceProvisioned(TenantContext.getOrDefault());
+        } catch (Exception ex) {
+            log.warn("Tenant activation instrumentation failed for device provisioned", ex);
+        }
     }
 
     private void publishProvisionEvent(DeviceEventType eventType,

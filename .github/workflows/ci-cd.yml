@@ -174,6 +174,9 @@ jobs:
       - name: Verify risk register consistency (status lexicon / struct_debt)
         run: bash scripts/check_risk_register.sh
 
+      - name: Verify static admin XSS escaping (S3 regression guard)
+        run: bash scripts/check_xss_static.sh
+
       - name: Verify gates are not shells (meta-gate negative tests)
         run: bash scripts/check_gate_selftest.sh
 
@@ -206,6 +209,40 @@ jobs:
 
       - name: Verify user task closure (entry ↔ evidence ↔ status ↔ coverage)
         run: bash scripts/check_user_task_closure.sh
+
+  product-readiness-guard:
+    name: Product Readiness Guard
+    runs-on: ubuntu-latest
+    # 三层解耦（产品阻断层）：PRODUCT_STRATEGY_PRD §7 可交付性硬门禁——CI 绿灯(AC-P0-01) /
+    # 最小 profile 单节点内存预算(AC-P0-07) / 告警触达链路(AC-P0-06) / 多租户 tenant_id 全覆盖
+    # (AC-P1-01) / 生产 HA 副本+HPA(AC-P1-02)。均为产品对外可交付性的真实性判据 → 保持阻断，
+    # 治『声称可交付但预算/租户/触达/HA/CI 实未达标』。判据 SSOT 见 .trae/governance/gates.json
+    # → ci_health / memory_budget / alert_delivery / tenant_coverage / ha_readiness。
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Refresh L0 status snapshot (best-effort; ci_health reads ci_state)
+        # .trae/status_snapshot.json 被 .gitignore 忽略（运行时产物）→ CI 检出缺失。
+        # 尽力由 gen_status_snapshot.sh 重建；失败不阻断（后续门禁按现状如实判定）。
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/gen_status_snapshot.sh || echo "[warn] snapshot refresh failed, gates proceed on current state"
+
+      - name: Verify CI health on main (AC-P0-01)
+        run: bash scripts/check_ci_health.sh
+
+      - name: Verify minimal-profile memory budget (AC-P0-07)
+        run: bash scripts/check_memory_budget.sh
+
+      - name: Verify alert delivery chain (AC-P0-06)
+        run: bash scripts/check_alert_delivery.sh
+
+      - name: Verify multi-tenant tenant_id coverage (AC-P1-01)
+        run: bash scripts/check_tenant_coverage.sh
+
+      - name: Verify production HA readiness (AC-P1-02)
+        run: bash scripts/check_ha_readiness.sh
 
   trae-memory-baseline:
     name: Trae Memory & Baseline Guard
@@ -881,19 +918,29 @@ jobs:
             fi
             echo "Starting infra services: mysql/redis/nacos ..."
             docker compose up -d mysql redis nacos
+            # 就绪判据必须用「真实就绪」而非宿主端口 TCP 可连：Docker 发布端口在容器内进程
+            # 尚未 listen 时即由端口代理完成 TCP 握手（假阳性；实测宿主 9848 在容器创建 ~0.4s
+            # 即可连，而容器内 Nacos readiness 约 ~7s 才就绪），故 verify::tcp 会在容器创建瞬间
+            # 返回成功，让业务服务在 Nacos 尚未就绪时启动，抛 `NacosException: Client not
+            # connected, current status:STARTING`（Nacos 2.x 客户端经 gRPC 9848 建连）。
+            # 改为在容器内探测 Nacos readiness（与 compose healthcheck 同口径），并等待 mysql 就绪。
+            local ready="0"
             for _ in $(seq 1 60); do
               if docker exec aiot-mysql mysqladmin ping -h localhost -uroot -p"${MYSQL_PASSWORD}" --silent \
-                && verify::tcp 127.0.0.1 8848 2 \
-                && verify::tcp 127.0.0.1 9848 2; then
-                infra_started="1"
-                echo "Infra services are ready."
-                return
+                && docker exec aiot-nacos curl -fsS http://localhost:8848/nacos/v1/console/health/readiness >/dev/null 2>&1; then
+                ready="1"
+                break
               fi
               sleep 3
             done
-            echo "Infra startup timeout."
-            docker compose ps
-            return 1
+            if [[ "${ready}" != "1" ]]; then
+              echo "Infra startup timeout."
+              docker compose ps
+              docker compose logs --tail 100 nacos 2>&1 | tail -n 100 || true
+              return 1
+            fi
+            infra_started="1"
+            echo "Infra services are ready (mysql + nacos readiness)."
           }
 
           run_runtime_smoke() {
@@ -1309,6 +1356,33 @@ jobs:
             echo "AIOT_DEVICE_SECRET_KEY=$(openssl rand -hex 32)"
             echo "AIOT_ENV=dev"
           } >> "${GITHUB_ENV}"
+
+      # perf job 以 docker compose 起完整服务栈；compose 对缺失 env_file 硬失败，而
+      # compose/env/*/runtime.env 被 .gitignore 排除（CI checkout 后不存在 → 失败 A）。
+      # 故此处按 SSOT 样例 compose/env/dev/.env.example + 本 job 已生成的 ephemeral secrets
+      # 就地生成 runtime.env（仅存在于 ephemeral runner 工作区，不入库、无真实密钥入库）。
+      - name: Generate compose runtime.env (perf stack)
+        run: |
+          mkdir -p compose/env/dev
+          cp compose/env/dev/.env.example compose/env/dev/runtime.env
+          {
+            echo ""
+            echo "# === CI 运行时生成段（perf job）：容器网络内连接拓扑 + 密钥引用 ==="
+            echo "# host 一律取 compose 服务名；密钥引用宿主 ephemeral 环境变量（docker compose up 时插值，值来自本 job GITHUB_ENV）"
+            echo "NACOS_SERVER_ADDR=nacos:8848"
+            echo "REDIS_HOST=aiot-redis"
+            echo "REDIS_PORT=6379"
+            echo "EMQX_HOST=aiot-emqx"
+            echo "EMQX_API_USER=admin"
+            echo "MYSQL_PASSWORD=\${MYSQL_PASSWORD}"
+            echo "EMQX_API_PASSWORD=\${EMQX_API_PASSWORD}"
+            echo "AIOT_JWT_SECRET=\${AIOT_JWT_SECRET}"
+            echo "AIOT_INTERNAL_TOKEN=\${AIOT_INTERNAL_TOKEN}"
+            echo "AIOT_EMQX_WEBHOOK_SECRET=\${AIOT_EMQX_WEBHOOK_SECRET}"
+            echo "AIOT_DEVICE_SECRET_KEY=\${AIOT_DEVICE_SECRET_KEY}"
+          } >> compose/env/dev/runtime.env
+          echo "Generated compose/env/dev/runtime.env (keys only, values redacted):"
+          grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' compose/env/dev/runtime.env | tr -d '=' | sort -u
 
       - name: Build service jars (perf target services)
         run: mvn -B -T 1C -pl aiot-auth-service,aiot-device-service,aiot-home-service,aiot-db-migrator -am -DskipTests -Djacoco.skip=true clean package

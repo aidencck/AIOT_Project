@@ -17,6 +17,10 @@ bash scripts/check_vibe_gates.sh --skip-snapshot --skip-baseline
 echo "Running product capability closure gate..."
 bash scripts/check_capability_closure.sh
 
+# 安全回归门禁：本地拦截静态管理页 XSS 转义回退（known-risks.md S3）
+echo "Running static admin XSS gate..."
+bash scripts/check_xss_static.sh
+
 if command -v gitleaks >/dev/null 2>&1; then
   echo "Running gitleaks secret scan..."
   gitleaks detect --source . --redact --no-git

@@ -8,9 +8,12 @@ import {
   deleteDevice,
   getDevice,
   getDevicePage,
+  getDeviceRESTPage,
   getDeviceShadow,
+  listDevicesByHomeId,
   updateDesiredShadow,
-  updateDevice
+  updateDevice,
+  updateReportedShadow
 } from '@/api/admin';
 import type {
   AdminDeviceDetail,
@@ -27,7 +30,10 @@ vi.mock('@/api/admin', () => ({
   deleteDevice: vi.fn(),
   createDevice: vi.fn(),
   getDeviceShadow: vi.fn(),
-  updateDesiredShadow: vi.fn()
+  updateDesiredShadow: vi.fn(),
+  updateReportedShadow: vi.fn(),
+  listDevicesByHomeId: vi.fn(),
+  getDeviceRESTPage: vi.fn()
 }));
 
 const DEVICE_ID = 'dev-1';
@@ -93,6 +99,9 @@ describe('AdminDevicesView 设备详情页', () => {
     vi.mocked(getDeviceShadow).mockResolvedValue(deviceShadow);
     vi.mocked(updateDevice).mockResolvedValue(undefined);
     vi.mocked(updateDesiredShadow).mockResolvedValue(undefined);
+    vi.mocked(updateReportedShadow).mockResolvedValue(undefined);
+    vi.mocked(listDevicesByHomeId).mockResolvedValue([deviceRecord]);
+    vi.mocked(getDeviceRESTPage).mockResolvedValue(pageOf([deviceRecord]));
     vi.mocked(createDevice).mockResolvedValue(deviceRecord);
     vi.mocked(deleteDevice).mockResolvedValue(undefined);
   });
@@ -194,5 +203,72 @@ describe('AdminDevicesView 设备详情页', () => {
     });
     // 提交成功后清空输入框
     expect((desiredInput.element as HTMLTextAreaElement).value).toBe('');
+  });
+
+  // DEV-20：回写设备影子上报态 POST /api/v1/devices/{deviceId}/shadow/reported
+  it('DEV-20 回写上报态：updateReportedShadow 收到解析后的 reported 对象', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await openDetail(wrapper);
+
+    const reportedInput = wrapper.find('textarea[placeholder^="上报态 JSON 对象"]');
+    expect(reportedInput.exists(), '未找到上报态输入框').toBe(true);
+    await reportedInput.setValue('{"power":1,"brightness":80}');
+
+    const submitButton = wrapper
+      .findAll('button')
+      .find((button) => button.text() === '回写上报态');
+    expect(submitButton, '未找到「回写上报态」按钮').toBeTruthy();
+    await submitButton!.trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(updateReportedShadow).toHaveBeenCalledTimes(1);
+    expect(updateReportedShadow).toHaveBeenCalledWith(DEVICE_ID, {
+      power: 1,
+      brightness: 80
+    });
+    expect((reportedInput.element as HTMLTextAreaElement).value).toBe('');
+  });
+
+  // DEV-12：查看全量设备列表 GET /api/v1/devices?homeId=
+  it('DEV-12 全量设备列表：listDevicesByHomeId 收到 homeId 并渲染列表', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+
+    const homeInput = wrapper.find('input[placeholder="homeId（全量列表必填）"]');
+    expect(homeInput.exists(), '未找到全量列表 homeId 输入').toBe(true);
+    await homeInput.setValue('home-1');
+
+    const button = wrapper.findAll('button').find((item) => item.text() === '全量列表（DEV-12）');
+    expect(button, '未找到「全量列表（DEV-12）」按钮').toBeTruthy();
+    await button!.trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(listDevicesByHomeId).toHaveBeenCalledTimes(1);
+    expect(listDevicesByHomeId).toHaveBeenCalledWith('home-1');
+    expect(wrapper.text()).toContain('GET /api/v1/devices 共 1 条');
+  });
+
+  // DEV-14：分页查询设备 GET /api/v1/devices/page
+  it('DEV-14 分页查询设备：getDeviceRESTPage 收到 homeId 与分页参数', async () => {
+    const wrapper = mountView();
+    await flushPromises();
+
+    const homeInput = wrapper.find('input[placeholder="homeId（全量列表必填）"]');
+    await homeInput.setValue('home-1');
+
+    const button = wrapper.findAll('button').find((item) => item.text() === '分页查询（DEV-14）');
+    expect(button, '未找到「分页查询（DEV-14）」按钮').toBeTruthy();
+    await button!.trigger('click');
+    await flushPromises();
+    await flushPromises();
+
+    expect(getDeviceRESTPage).toHaveBeenCalledTimes(1);
+    expect(getDeviceRESTPage).toHaveBeenCalledWith(
+      expect.objectContaining({ homeId: 'home-1', pageNo: 1, pageSize: 20 })
+    );
+    expect(wrapper.text()).toContain('GET /api/v1/devices/page total=1');
   });
 });

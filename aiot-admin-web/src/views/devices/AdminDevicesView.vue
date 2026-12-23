@@ -5,9 +5,12 @@ import {
   deleteDevice,
   getDevice,
   getDevicePage,
+  getDeviceRESTPage,
   getDeviceShadow,
+  listDevicesByHomeId,
   updateDevice,
-  updateDesiredShadow
+  updateDesiredShadow,
+  updateReportedShadow
 } from '@/api/admin';
 import { useAuthStore } from '@/stores/auth';
 import { getErrorMessage } from '@/utils/error';
@@ -69,6 +72,28 @@ const shadow = ref<DeviceShadow | null>(null);
 const shadowLoading = ref(false);
 const desiredJson = ref('');
 const savingDesired = ref(false);
+const reportedJson = ref('');
+const savingReported = ref(false);
+
+// DEV-12：全量设备列表（GET /api/v1/devices?homeId=）
+const restHomeId = ref(authStore.selectedHomeId);
+const restList = ref<AdminDeviceRecord[]>([]);
+const restListLoading = ref(false);
+
+// DEV-14：分页查询设备（GET /api/v1/devices/page）
+const restQuery = reactive({
+  productKey: '',
+  status: '',
+  pageNo: 1,
+  pageSize: 20
+});
+const restPage = ref<PageResponse<AdminDeviceRecord>>({
+  total: 0,
+  pageNo: 1,
+  pageSize: 20,
+  records: []
+});
+const restPageLoading = ref(false);
 
 function setMessage(text: string, type: 'success' | 'error' = 'success') {
   message.value = text;
@@ -178,6 +203,7 @@ function closeDetail() {
   detail.value = null;
   shadow.value = null;
   desiredJson.value = '';
+  reportedJson.value = '';
 }
 
 // Implements [DEV-16]：更新设备属性，PUT /api/v1/devices/{deviceId}
@@ -246,6 +272,73 @@ async function submitDesired() {
     setMessage(getErrorMessage(error), 'error');
   } finally {
     savingDesired.value = false;
+  }
+}
+
+// Implements [DEV-20]：回写设备影子上报态 POST /api/v1/devices/{deviceId}/shadow/reported
+async function submitReported() {
+  if (!detailId.value) return;
+  const raw = reportedJson.value.trim();
+  if (!raw) {
+    setMessage('reported 不能为空', 'error');
+    return;
+  }
+  let parsed: Record<string, unknown>;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    setMessage('reported 必须是合法 JSON 对象', 'error');
+    return;
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    setMessage('reported 必须是 JSON 对象', 'error');
+    return;
+  }
+  savingReported.value = true;
+  try {
+    await updateReportedShadow(detailId.value, parsed);
+    setMessage('上报态回写成功', 'success');
+    reportedJson.value = '';
+    await loadShadow();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    savingReported.value = false;
+  }
+}
+
+// Implements [DEV-12]：查看全量设备列表 GET /api/v1/devices?homeId=
+async function loadRestList() {
+  if (!restHomeId.value.trim()) {
+    setMessage('homeId 不能为空', 'error');
+    return;
+  }
+  restListLoading.value = true;
+  try {
+    restList.value = await listDevicesByHomeId(restHomeId.value.trim());
+  } catch (error) {
+    restList.value = [];
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    restListLoading.value = false;
+  }
+}
+
+// Implements [DEV-14]：分页查询设备 GET /api/v1/devices/page
+async function loadRestPage() {
+  restPageLoading.value = true;
+  try {
+    restPage.value = await getDeviceRESTPage({
+      homeId: restHomeId.value.trim() || undefined,
+      productKey: restQuery.productKey || undefined,
+      status: restQuery.status || undefined,
+      pageNo: restQuery.pageNo,
+      pageSize: restQuery.pageSize
+    });
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    restPageLoading.value = false;
   }
 }
 
@@ -424,6 +517,92 @@ onMounted(() => {
         </button>
         <small class="table-footer">提交后自动刷新影子</small>
       </div>
+
+      <!-- DEV-20：回写设备影子上报态 -->
+      <h4 class="form-row">回写上报态（reported）</h4>
+      <textarea
+        v-model="reportedJson"
+        class="admin-input admin-textarea"
+        placeholder='上报态 JSON 对象，例如 {"power":1,"brightness":80}'
+      ></textarea>
+      <div class="form-actions">
+        <button class="admin-button" :disabled="savingReported" @click="submitReported">
+          {{ savingReported ? '提交中...' : '回写上报态' }}
+        </button>
+        <small class="table-footer">提交后自动刷新影子</small>
+      </div>
+    </article>
+
+    <!-- DEV-12 / DEV-14：REST 直连设备列表（/api/v1/devices 与 /api/v1/devices/page） -->
+    <article class="panel">
+      <div class="panel-row">
+        <h4>REST 直连设备列表</h4>
+        <div class="filter-row">
+          <input v-model="restHomeId" class="admin-input" placeholder="homeId（全量列表必填）" />
+          <button class="admin-button" :disabled="restListLoading" @click="loadRestList">
+            {{ restListLoading ? '加载中...' : '全量列表（DEV-12）' }}
+          </button>
+        </div>
+      </div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>设备ID</th>
+            <th>名称</th>
+            <th>homeId</th>
+            <th>productKey</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in restList" :key="item.id">
+            <td>{{ item.id }}</td>
+            <td>{{ item.deviceName || '-' }}</td>
+            <td>{{ item.homeId || '-' }}</td>
+            <td>{{ item.productKey || '-' }}</td>
+            <td>{{ item.status ?? '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="table-footer">GET /api/v1/devices 共 {{ restList.length }} 条</p>
+
+      <div class="filter-row">
+        <input v-model="restQuery.productKey" class="admin-input" placeholder="productKey" />
+        <select v-model="restQuery.status" class="admin-input">
+          <option value="">全部状态</option>
+          <option value="0">未激活</option>
+          <option value="1">在线</option>
+          <option value="2">离线</option>
+        </select>
+        <input v-model.number="restQuery.pageNo" class="admin-input" type="number" placeholder="pageNo" />
+        <input v-model.number="restQuery.pageSize" class="admin-input" type="number" placeholder="pageSize" />
+        <button class="admin-button" :disabled="restPageLoading" @click="loadRestPage">
+          {{ restPageLoading ? '加载中...' : '分页查询（DEV-14）' }}
+        </button>
+      </div>
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>设备ID</th>
+            <th>名称</th>
+            <th>homeId</th>
+            <th>productKey</th>
+            <th>状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in restPage.records" :key="item.id">
+            <td>{{ item.id }}</td>
+            <td>{{ item.deviceName || '-' }}</td>
+            <td>{{ item.homeId || '-' }}</td>
+            <td>{{ item.productKey || '-' }}</td>
+            <td>{{ item.status ?? '-' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="table-footer">
+        GET /api/v1/devices/page total={{ restPage.total }} pageNo={{ restPage.pageNo }} pageSize={{ restPage.pageSize }}
+      </p>
     </article>
   </section>
 </template>

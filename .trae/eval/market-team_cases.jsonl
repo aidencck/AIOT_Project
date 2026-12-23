@@ -1,0 +1,1 @@
+{"ts": "2026-12-23T06:45:57.953734+00:00", "stage": "end-to-end", "skill": "market-team-index", "gate": "policy_audit", "target": null, "input_summary": "market-team-index:policy_auditable_ratio", "expected": 1.0, "actual": 0.9167, "root_cause": "gate_fail"}

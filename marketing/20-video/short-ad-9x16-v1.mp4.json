@@ -1,0 +1,17 @@
+{
+  "video_type": "short_ad",
+  "channel": "douyin,tiktok,reels,shorts",
+  "duration_sec": 15,
+  "aspect": "9:16",
+  "hook_variants": 3,
+  "source_ref": "marketing/20-video/storyboard.md",
+  "status": "review",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "codec": "h264/yuv420p + aac(stereo 48kHz)",
+  "frames": 450,
+  "bytes": 874920,
+  "generated_by": "marketing/90-deliver/gen_short_ad.py",
+  "has_watermark": false,
+  "has_alpha": false
+}

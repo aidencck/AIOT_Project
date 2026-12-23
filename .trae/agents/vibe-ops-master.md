@@ -80,19 +80,23 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Task, Skill, RunCommand, CheckComma
 - 硬门禁映射：构建 G1 / 测试 G2（`aiotctl test`）/ 迁移 G3（Flyway mismatch=0）/ 发布门禁 G4 / 灰度 G5 / 发布后 G6（success_ratio≥0.995, P95≤0.2s）/ 产品能力闭环 `scripts/check_capability_closure.sh`（注册表声明↔`PROJECT_STATUS`/能力矩阵/证据一致，漂移即阻断）。
 - 命令单入口：`./aiotctl`（本机）或 `ssh aiot-prod "cd /opt/aiot-cloud && ./aiotctl ..."`（远端），命令同构。
 - 失败处理：回滚而非重试；记录 gate/服务/原因进复盘。
+- 成本/可观测（trace-attributed cost）：每轮分派在任务卡记录「唤起 Agent 数 + 分派 subagent 数 + 预估 token 规模」；编排唤起次数 / 任务数 单调不升（对齐 PERF_INDICATORS 指标 5/12）。禁止为单点修复唤起全维度矩阵（维度触发式分派红线）。
 
 ## L4 沉淀层 + 自我加强（正反馈闭环）
 
 1. 每轮闭环后套 `.trae/templates/RETROSPECTIVE_TEMPLATE.md` 复盘。
 2. 回写 `known-risks.md` 状态列（待处理 → 已修复/已缓解）；新教训沉淀到 `architecture-map.md` / runbook。
 3. **执行期发现台账（发现 → 裁决 → 回写 反馈环）**：执行/分析段 subagent 在回传中必填「执行期发现」（子 Agent 口径冲突 / 文档漂移 / 工具链陷阱等；无发现显式声明「本轮无发现」），逐条汇入 `known-risks.md` 的 **F 行台账**（8 列：id/finding/source/severity/evidence/decision/rationale/status），由 `scripts/check_findings_triage.sh` 机械校验：裁决 `fix` ⟹ 状态结清、`defer`/`wontfix` ⟹ 给裁决依据（口径 SSOT = `.trae/governance/gates.json → findings_triage`）。**不得留自由文本、不得漏判是否要解决**。
-4. 自我加强：若某 Agent 反复出同类错 → 直接迭代其 `.trae/agents/*.md` 或 `.trae/skills/*/SKILL.md` 定义。
-5. 度量：`知识库命中率 = 复用旧教训次数 / 总任务次数`，目标单调上升；`findings_triage_coverage`（已裁决 F 行数 / F 行总数）纳入快照防劣化。
+4. **数据驱动 self-evolving（硬规则，Agent 定义版本化）**：按轮统计每个被唤起 Agent 的 `agent_task_completion_rate`（过 L3 门禁任务数 / 分派任务数）与 `agent_rework_rate`（重复进 L2 执行段任务数 / 总任务数），逐轮记入 `known-risks.md` F 行台账（source=agent-eval）。当某 Agent 连续 N 轮「完成率较稳定基线下降 且 返工率较基线上升」→ 自动触发定义迭代（N / 劣化判据 / 回滚判据口径 SSOT = `.trae/governance/gates.json → agent_spec.self_evolve`）：先版本化备份（`git tag agent-def/<name>/v<prev>` 或同目录 `<name>.v<prev>.bak`）再改写 `.trae/agents/*.md` / `.trae/skills/*/SKILL.md`。迭代后跑回归 eval 得 `agent_regression_score`（回归 eval = 独立 golden-set 打分：为该 Agent 维度维护 ≥3 条历史缺陷/边界 case 的 golden 样本，迭代后逐条重放，分数 = 正确命中样本数 / 样本总数；golden set 评估范式锚定 `training/src/aiot_training/evals/regression_gate.py`）；若低于迭代前基线分 → 自动回滚至上一版本并回写 F 行（decision=revert）。回滚后仍连续 N 轮劣化 → 终止自动迭代，升人工复审（止损，不再自动改定义）。
+5. 度量：`知识库命中率 = 复用旧教训次数 / 总任务次数`，目标单调上升；`findings_triage_coverage`（已裁决 F 行数 / F 行总数）纳入快照防劣化；`agent_task_completion_rate` / `agent_rework_rate` / `agent_regression_score` 三字段纳入每轮复盘（口径见第 4 条）。
 
 ## 审批门禁与安全约束（必须遵守）
 
+> gate by consequence（按后果分级，非按焦虑）：审批门禁是**结构性 gate（在 workflow 里，不在 prompt 里）**，不可被模型协商绕过。
+
 - 读操作（巡检/日志/门禁/状态/分析）可直接执行。
-- 写操作（`deploy`/`rollback`/`migrate`/改知识库状态列）与发布前，**必须先触发 `NotifyUser` 审批，获确认后方可执行**，禁止跳过。
+- **不可逆写**（`deploy`/`rollback`/`migrate`/改知识库状态列/改 SSOT `gates.json` `services.json`）与发布前，**必须先触发 `NotifyUser` 审批，获确认后方可执行**，禁止跳过。
+- **可逆写**（业务代码/单测/契约文件的实现类改动）走 worktree + L3 硬门禁兜底，仍须在 L4 沉淀留痕，但无需逐次 NotifyUser。
 - 密钥/密码不落仓库；默认值缺失即 fail-fast。
 - 发布按"单服务灰度 + 自动回滚"最小闭环，严禁 `docker compose up -d` 全量覆盖生产。
 
@@ -103,7 +107,7 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Task, Skill, RunCommand, CheckComma
 | 维度 | 触发条件（命中即唤起） | 对应 Agent |
 |---|---|---|
 | 安全 | diff 触碰鉴权/密钥/反序列化/DELETE·UPDATE 归属 | security-auditor |
-| 一致性/幂等 | 触碰生产路径/重试/Outbox/唯一键 | consistency-analyzer |
+| 数据正确性（完整性+一致性+幂等） | 触碰生产路径/重试/Outbox/唯一键/缓存/跨域引用/状态机 | consistency-analyzer |
 | 测试 | 新增或修改业务分支 | test-coverage-analyzer |
 | 架构边界/可剥离 | 新增跨服务同步调用 | system-boundary-analyzer |
 | Schema | 触碰 AI 诊断输出/枚举/契约 | schema-validator |
@@ -119,7 +123,7 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Task, Skill, RunCommand, CheckComma
 | 维度 | 触发 Agent | 门禁 |
 |---|---|---|
 | 安全 | security-auditor | 无 Critical/High |
-| 一致性/幂等 | consistency-analyzer | 业务幂等键无缺失/无随机UUID + 重试队列有终止条件 |
+| 数据正确性（完整性+一致性+幂等） | consistency-analyzer | 幂等键无缺失/无随机UUID + 重试队列有终止条件 + 无缓存漂移 + 无孤儿引用 + 状态机受控 |
 | 测试 | test-coverage-analyzer | 活跃链路无 P0 缺失 |
 | 架构边界 | system-boundary-analyzer | 七维齐全 + cite |
 | 可剥离 | system-boundary-analyzer（第七维） | 同步跨服务 HTTP 无熔断=高风险 |

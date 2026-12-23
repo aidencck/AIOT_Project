@@ -17,6 +17,11 @@ export function createTenant(data: TenantCreateReq) {
   return http.post<string, string>('/api/v1/tenants', data);
 }
 
+// ACC-17：租户自助开通（登录态，无需平台管理员） POST /api/v1/tenants/self-service
+export function selfServiceCreateTenant(data: TenantCreateReq) {
+  return http.post<string, string>('/api/v1/tenants/self-service', data);
+}
+
 export function getTenant(tenantId: string) {
   return http.get<TenantResp, TenantResp>(`/api/v1/tenants/${tenantId}`);
 }

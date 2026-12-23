@@ -54,6 +54,7 @@
 | 产品 Agent Skill | `.trae/skills/product-agent/SKILL.md` | 需求→PRD→闭环矩阵 | 需求方法论变更 |
 | 产品原型 Skill | `.trae/skills/product-prototype/SKILL.md` | 需求→线框/高保真/可交互原型→分享链接 | 原型方法论变更 |
 | 项目文档 Agent Skill | `.trae/skills/project-doc-agent/SKILL.md` | 文档分层(L0–L4)/工程规范/Wiki 同步 | 文档体系变更 |
+| GitHub 连接器 Skill | `.trae/skills/aiot-github-ops/SKILL.md` | GitHub 能力全景 + MCP/gh CLI 通道划分 + G1–G4 缺口补位 | GitHub 能力/通道变更 |
 | 文档总纲（分层+目录契约） | `docs/README.md` | 文档分层模型 / 目录契约 / DocQA 五维评分卡 / 五档补齐 | 文档结构变更 |
 | 能力登记册（已落地） | `docs/wiki/capability-matrix.md` | 已落地（current）能力唯一登记 | 能力落地 |
 | 未落地能力登记册（单一入口） | `docs/wiki/planned-capabilities-register.md` | `planned`/`in-progress`/`superseded` 规划稿唯一登记 | 新增/落地规划稿 |

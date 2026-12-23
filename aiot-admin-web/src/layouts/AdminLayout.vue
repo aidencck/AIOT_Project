@@ -8,7 +8,13 @@ const router = useRouter();
 const authStore = useAuthStore();
 
 const menuGroups = [
-  { label: '概览', items: [{ label: '工作台', path: '/dashboard' }] },
+  {
+    label: '概览',
+    items: [
+      { label: '工作台', path: '/dashboard' },
+      { label: '个人资料', path: '/account' }
+    ]
+  },
   {
     label: '组织域',
     items: [
@@ -39,7 +45,8 @@ const menuGroups = [
     label: '智能域',
     items: [
       { label: 'AI治理', path: '/ai-governance' },
-      { label: 'AI规则', path: '/ai-rules' }
+      { label: 'AI规则', path: '/ai-rules' },
+      { label: 'AI诊断', path: '/ai-diagnosis' }
     ]
   }
 ];

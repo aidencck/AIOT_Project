@@ -1,0 +1,11 @@
+{
+  "asset_type": "lifestyle",
+  "channel": "amazon,taobao,web",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#5",
+  "prompt_ref": "genimg:lifestyle-livingroom-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "客厅中枢 · 安静融入家居",
+  "caption_en": "Living-room hub, quietly at home"
+}

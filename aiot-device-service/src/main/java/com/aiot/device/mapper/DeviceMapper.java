@@ -29,6 +29,19 @@ public interface DeviceMapper extends BaseMapper<Device> {
             """)
     Device selectByIdentity(@Param("identifier") String identifier);
 
+    // Implements [T3] 租户激活埋点：异步指令回执线程无租户上下文，按设备身份回查 tenant_id（含并发安全）
+    @Select("""
+            SELECT tenant_id
+            FROM device_info
+            WHERE is_deleted = 0
+              AND (
+                id = #{identifier}
+                OR global_device_id = #{identifier}
+              )
+            LIMIT 1
+            """)
+    String selectTenantIdByIdentity(@Param("identifier") String identifier);
+
     @Select("""
             SELECT
               (SELECT COUNT(*) FROM device_info WHERE is_deleted = 0 AND status = 1) AS onlineCount,

@@ -1,0 +1,10 @@
+{
+  "asset_type": "android-screenshot",
+  "platform": "android",
+  "locale": "zh-CN,en-US",
+  "width": 1080,
+  "height": 1920,
+  "caption": "家庭角色细粒度权限 / Fine-grained home RBAC.",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3 (P5) (composed device-frame; real app UI [待核实])",
+  "status": "review"
+}

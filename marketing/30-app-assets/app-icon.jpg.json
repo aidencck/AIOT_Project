@@ -1,0 +1,10 @@
+{
+  "asset_type": "app-icon",
+  "platform": "ios,android",
+  "locale": "zh-CN,en-US",
+  "width": 1024,
+  "height": 1024,
+  "caption": "AIOT Cloud",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#1,#2 (composed 1024x1024, no alpha)",
+  "status": "review"
+}

@@ -5,6 +5,11 @@ export function getProducts() {
   return http.get<ProductResp[], ProductResp[]>('/api/v1/products');
 }
 
+// DEV-09：查看产品详情 GET /api/v1/products/{productKey}
+export function getProduct(productKey: string) {
+  return http.get<ProductResp, ProductResp>(`/api/v1/products/${productKey}`);
+}
+
 export function createProduct(data: ProductReq) {
   return http.post<string, string>('/api/v1/products', data);
 }

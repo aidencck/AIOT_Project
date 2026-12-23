@@ -162,3 +162,49 @@ export interface AdminWorkbench {
   closureStages: AdminClosureStage[];
   overview: AdminOverview;
 }
+
+// OPS-04：最近闭环结果 GET /api/v1/admin-console/latest-closure
+export interface AdminLatestClosure {
+  selectedHomeId?: string;
+  homes?: Array<Record<string, unknown>>;
+  members?: Array<Record<string, unknown>>;
+  products?: Array<Record<string, unknown>>;
+  devices?: AdminDeviceRecord[];
+  otaTasks?: AdminOtaTaskRecord[];
+  opsOverview?: Record<string, unknown>;
+  aiEvalReports?: AdminAiEvalReport[];
+}
+
+// OPS-08/23：AI 持久化历史明细 GET /api/v1/admin(-console)/ai/persistence/history/detail
+export interface AiPersistenceHistoryDetail {
+  reportType: string;
+  occurredAt?: number;
+  reportPath?: string;
+  exists?: boolean;
+  operator?: string;
+  scene?: string;
+  success?: boolean;
+  accepted?: boolean;
+  dryRun?: boolean;
+  message?: string;
+  content?: Record<string, unknown>;
+}
+
+// OPS-19：指定场景 AI 评测回归门结果 GET /api/v1/admin/ai/evals/{sceneType}/regression-gate
+export interface AiEvalReport {
+  sceneType: string;
+  reportType?: string;
+  reportPath?: string;
+  exists?: boolean;
+  gatePassed?: boolean;
+  generatedAt?: number | null;
+  content?: Record<string, unknown>;
+}
+
+// OPS-20：AI 持久化状态（字段较多，按需渲染） GET /api/v1/admin/ai/persistence/status
+export type AiPersistenceStatusResp = Record<string, unknown>;
+
+// OPS-22：AI 业务实时流 GET /api/v1/admin/ai/persistence/business-live-flow
+export interface AiBusinessLiveFlowStatus {
+  report?: Record<string, unknown>;
+}

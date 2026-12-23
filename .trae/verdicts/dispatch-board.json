@@ -1,0 +1,42 @@
+{
+  "family": "market-team",
+  "as_of": "2026-12-23T14:45:00+08:00",
+  "project_id": "AIOT-java",
+  "waves": [
+    {"id": "W0", "parallel": 0, "tasks": ["snapshot-backup"]},
+    {"id": "W1", "parallel": 1, "tasks": ["T4"]},
+    {"id": "W2", "parallel": 4, "tasks": ["T3", "T7", "T6", "T5"]},
+    {"id": "W3", "parallel": 1, "tasks": ["T1"]},
+    {"id": "W4", "parallel": 2, "tasks": ["T2", "T8"]},
+    {"id": "W5", "parallel": 1, "tasks": ["contract-consolidation", "family-regression"]}
+  ],
+  "tasks": [
+    {"id": "T4", "req": "REQ-02", "status": "landed", "owner": "subagent:general", "wave": "W1",
+     "predicate": "policy_auditable_ratio", "value": 1.0, "threshold": 1.0, "pass": true,
+     "evidence": ["market-team-index/scripts/policy_audit_gate.sh", "market-team-index/scripts/policy_registry.json"], "blockers": []},
+    {"id": "T3", "req": "REQ-01", "status": "landed", "owner": "subagent:general", "wave": "W2",
+     "predicate": "skill_supplychain_ok", "value": 1.0, "threshold": 1.0, "pass": true,
+     "evidence": ["market-team-index/scripts/skill_supplychain_gate.sh"], "blockers": []},
+    {"id": "T7", "req": "REQ-01", "status": "landed", "owner": "subagent:general", "wave": "W2",
+     "predicate": "skill_spec_conform_ratio", "value": 1.0, "threshold": 1.0, "pass": true,
+     "evidence": ["market-team-index/scripts/skill_spec_gate.sh"], "blockers": []},
+    {"id": "T6", "req": "REQ-05", "status": "landed", "owner": "subagent:general", "wave": "W2",
+     "predicate": "northstar_structure_ok", "value": true, "threshold": true, "pass": true,
+     "evidence": ["market-team-analytics/scripts/analytics_gate.sh"], "blockers": []},
+    {"id": "T5", "req": "REQ-06", "status": "landed", "owner": "subagent:general", "wave": "W2",
+     "predicate": "geo_cadence_ok", "value": true, "threshold": true, "pass": true,
+     "evidence": ["market-team-visibility/scripts/visibility_gate.sh"], "blockers": []},
+    {"id": "T1", "req": "REQ-03", "status": "landed", "owner": "subagent:general", "wave": "W3",
+     "predicate": "cost_observability_ok", "value": 1.0, "threshold": 1.0, "pass": true,
+     "evidence": ["market-team-index/scripts/cost_observability_gate.sh", "market-team-index/scripts/trace_emit.sh", "market-team-index/references/observability.md"], "blockers": []},
+    {"id": "T2", "req": "REQ-04", "status": "landed", "owner": "subagent:general", "wave": "W4",
+     "predicate": "guardrail_fp_rate", "value": 0.0, "threshold": 0.01, "pass": true,
+     "evidence": ["market-team-index/scripts/guardrail_eval_gate.sh", "market-team-content/scripts/guardrail_cases.jsonl", "market-team-growth/scripts/guardrail_cases.jsonl"], "blockers": []},
+    {"id": "T8", "req": "REQ-07", "status": "landed", "owner": "subagent:general", "wave": "W4",
+     "predicate": "rubric_coverage", "value": 1.0, "threshold": 1.0, "pass": true,
+     "evidence": ["market-team-index/scripts/rubric_gate.sh", "market-team-index/references/stage-rubric.json"], "blockers": []},
+    {"id": "family-regression", "req": "REQ-02", "status": "landed", "owner": "subagent:general", "wave": "W5",
+     "predicate": "eval_regression_resolved_ratio", "value": 1.0, "threshold": 1.0, "pass": true,
+     "evidence": ["market-team-index/scripts/eval_regression.sh", ".trae/eval/market-team_cases.jsonl"], "blockers": []}
+  ]
+}

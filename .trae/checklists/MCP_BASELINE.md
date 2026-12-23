@@ -41,6 +41,26 @@
 - **mcp_GitHub（agent 对话内）**：负责 PR/Issue/分支/review 的交互式闭环（通过 run_mcp 调用），面向「单次对话内」的协作动作。
 - **gh CLI（终端/CI 脚本）**：负责 `scripts/*.sh` / `scripts/*.py` 的批量播种（labels/milestones/issues/projects），面向「可重复、幂等、可入 CI」的任务编排。
 - **两者不互相替代**：mcp_GitHub 无法被 shell 脚本调用，gh CLI 无法在 agent 对话内直接调用；正确姿势是两者共享同一 SSOT，禁止各自硬编码仓库名。
+- **统一入口**：`.trae/skills/aiot-github-ops/SKILL.md` 承载「能力全景 + MCP/gh CLI 通道划分 + G1–G4 缺口补位」，新 GitHub 任务先读该 Skill 再选通道。
+
+### mcp_GitHub 工具清单（当前 26 个，5 域）
+
+| 域 | 工具数 | 工具 |
+|---|---|---|
+| 仓库/文件 | 5 | `search_repositories` `create_repository` `get_file_contents` `create_or_update_file` `push_files` |
+| 分支/提交 | 2 | `create_branch` `list_commits` |
+| Issue | 6 | `create_issue` `list_issues` `get_issue` `update_issue` `add_issue_comment` `search_issues` |
+| PR/Review | 10 | `create_pull_request` `list_pull_requests` `get_pull_request` `get_pull_request_files` `get_pull_request_status` `get_pull_request_comments` `get_pull_request_reviews` `create_pull_request_review` `merge_pull_request` `update_pull_request_branch` |
+| 检索/协作 | 3 | `search_code` `search_users` `fork_repository` |
+
+### mcp_GitHub 缺口（G1–G4 → gh CLI 补位）
+
+| 缺口 | 补位命令 |
+|---|---|
+| G1 CI 触发/重跑 | `gh workflow run <wf> --ref <branch>` / `gh run rerun <id> --failed` |
+| G2 Release/Tag | `gh release create <tag> --generate-notes` |
+| G3 label/milestone | `gh issue edit <n> --add-label <l>` / `gh label create` |
+| G4 删分支/文件 | `gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/<b>` |
 
 ## 变更门禁
 

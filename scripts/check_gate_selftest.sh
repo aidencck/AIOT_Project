@@ -40,7 +40,7 @@ if [ -z "$GATE_RUNNABLE" ]; then
 fi
 
 # 本脚本实现了注入口的维度（与 SSOT 交集须完整，否则判漂移）
-IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure api_doc api_route api_error_code user_task_closure findings_triage"
+IMPLEMENTED="service_table maturity_status service_responsibility rule_mirror risk_register capability_closure api_doc api_route api_error_code user_task_closure findings_triage static_xss"
 
 backup_file()  { cp "$1" "$1.selftest.bak"; }
 restore_file() { [ -f "$1.selftest.bak" ] && mv "$1.selftest.bak" "$1"; }
@@ -173,6 +173,16 @@ t2,n=re.subn(r"(^\| F1 \|.*?\| )defer( \|)", r"\g<1>⟨selftest-非法裁决⟩\
 assert n==1,"未匹配 F1 裁决列"
 p.write_text(t2,encoding="utf-8")' \
         "bash scripts/check_findings_triage.sh" 1 ;;
+    static_xss)
+      # 把 app.js 中已转义的 ${escapeHtml(x.deviceName || "")} 改回未转义成员直插 ${x.deviceName} →
+      # check_xss_static.sh 的 static_xss_unescaped 应触发 RC=1（治「管理后台存储型 XSS 回归」，风险 S3）
+      run_case static_xss "aiot-device-service/src/main/resources/static/admin/app.js" '
+import pathlib
+p=pathlib.Path("aiot-device-service/src/main/resources/static/admin/app.js"); t=p.read_text(encoding="utf-8")
+old="${escapeHtml(x.deviceName || \"\")}"
+assert old in t,"未匹配 deviceName 转义锚点"
+p.write_text(t.replace(old,"${x.deviceName}",1),encoding="utf-8")' \
+        "bash scripts/check_xss_static.sh" 1 ;;
     *)
       echo "  ! $1: 无注入口实现（SSOT 声明 runnable 但脚本缺失 → 漂移）"; return 2 ;;
   esac

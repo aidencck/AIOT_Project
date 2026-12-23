@@ -2,6 +2,8 @@ package com.aiot.rule.notify;
 
 import com.aiot.rule.model.AuditRecord;
 import com.aiot.rule.repository.OpsRecordRepository;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -15,16 +17,44 @@ import static org.mockito.Mockito.mock;
 
 /**
  * Implements [AC-Notify]：验证通知中心的可追踪（审计）与失败可重试语义。
+ * Implements [AC-P0-06]：验证告警触达埋点（时延 Timer + 成功率 Counter）被真实驱动。
  */
 class NotificationDispatchServiceTest {
 
     private NotificationDispatchService newService(NotificationChannel channel, OpsRecordRepository repository,
                                                    int maxAttempts) {
-        NotificationDispatchService service = new NotificationDispatchService(List.of(channel), repository);
+        return newService(channel, repository, maxAttempts, new SimpleMeterRegistry());
+    }
+
+    private NotificationDispatchService newService(NotificationChannel channel, OpsRecordRepository repository,
+                                                   int maxAttempts, MeterRegistry meterRegistry) {
+        NotificationDispatchService service = new NotificationDispatchService(List.of(channel), repository, meterRegistry);
         ReflectionTestUtils.setField(service, "defaultChannel", "FAKE");
         ReflectionTestUtils.setField(service, "maxAttempts", maxAttempts);
         ReflectionTestUtils.setField(service, "retryBackoffMs", 0L);
         return service;
+    }
+
+    @Test
+    void shouldRecordDeliveryMetricsOnSuccessAndFailurePaths() {
+        OpsRecordRepository repository = mock(OpsRecordRepository.class);
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+
+        // 成功路径：首次即成功
+        newService(new FakeChannel(0), repository, 3, registry)
+                .dispatch(NotificationMessage.builder().ruleId("rule-success").build());
+        // 失败路径：耗尽全部重试
+        newService(new FakeChannel(Integer.MAX_VALUE), repository, 3, registry)
+                .dispatch(NotificationMessage.builder().ruleId("rule-failure").build());
+
+        assertThat(registry.find("aiot.alert.notify.delivery.total").tag("result", "success").counter().count())
+                .isEqualTo(1.0d);
+        assertThat(registry.find("aiot.alert.notify.delivery.total").tag("result", "failure").counter().count())
+                .isEqualTo(1.0d);
+        assertThat(registry.find("aiot.alert.notify.delivery.latency").tag("result", "success").timer().count())
+                .isEqualTo(1L);
+        assertThat(registry.find("aiot.alert.notify.delivery.latency").tag("result", "failure").timer().count())
+                .isEqualTo(1L);
     }
 
     @Test

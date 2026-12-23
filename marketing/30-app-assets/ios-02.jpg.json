@@ -1,0 +1,10 @@
+{
+  "asset_type": "ios-screenshot",
+  "platform": "ios",
+  "locale": "zh-CN,en-US",
+  "width": 1206,
+  "height": 2622,
+  "caption": "千级并发，闭环收敛 100% / 1,000 devices, 100% convergence.",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3 (P1) (composed device-frame; real app UI [待核实])",
+  "status": "review"
+}

@@ -41,6 +41,7 @@ updated_at: 2026-12-22
 | 实时计算 | Kafka/Flink 链路 | planned | 目标态能力 |
 | 通知 | 规则通知到人 | current | 规则命中经通知中心下发企业微信通道（WeComRobotNotificationChannel，带重试） |
 | 平台 | 多租户隔离 | current | tenant 表 + 全表 tenant_id + JWT tenant_id claim + TenantLineInnerInterceptor SQL 层强制 |
+| 平台 | 商业化计量与自助开通 | planned | 用量计量/计费/订阅/租户自助开通（ADR-0014 由冻结转 P0 建设，见 `docs/tasks/COMMERCIALIZATION_CORE_TASKS.md`） |
 
 ## API 入口（current）
 

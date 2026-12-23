@@ -1,0 +1,11 @@
+{
+  "asset_type": "hook_frame",
+  "channel": "douyin,tiktok,reels,shorts",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/20-video/storyboard.md#Hook (变体3 演示式)",
+  "prompt_ref": "genimg:hook-03-demo-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "一句话，点亮全屋",
+  "caption_en": "One sentence, whole home on."
+}

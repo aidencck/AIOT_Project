@@ -41,6 +41,18 @@
 | R4 | Ollama 模型加载在受限内存触发 OOM | 模型加载 OOM 复现 | 关非核心容器 / 优化 num_ctx | 已缓解 |
 | R5 | 高未激活偏差（status=0 占 93.6%） | 数据分布 | 激活链路治理 | 观察 |
 
+## 商业增长类风险（BLOCKER-001..004，2026-12-23）
+
+> 来源：商增受阻技术根因复核（决策依据 `docs/adr/0014-commercialization-metering-and-self-service-scope.md`）。
+> 编号顺延 P0/P1 的 `R` 序列（R8–R11）；BLOCKER-001..004 为本表语义标签（R8=BLOCKER-001 / R9=BLOCKER-002 / R10=BLOCKER-003 / R11=BLOCKER-004）。任务承接见 `docs/tasks/COMMERCIALIZATION_CORE_TASKS.md`。
+
+| # | 风险 | 证据 | 止损动作 | 状态 |
+|---|---|---|---|---|
+| R8 | BLOCKER-001 变现链路被显式冻结：计费/计量/套餐在系统中完全缺失（无计量 → 无法定价 → 商增恒为 0） | `docs/adr/0008-billing-out-of-scope.md`；`.trae/governance/capability-register.json`（无计量条目）；`.agents/product-metrics-card.md` GAP-01/02/03 | ADR-0014 解冻并注册 `commercial-metering`；T1 建计量底座 + 新建 `scripts/check_metering.sh` | 已落地（T1：`V1_1_21__commercial_metering.sql` 三表 + `MeteringService` + `check_metering.sh` rc=0；计费定价闭环待建） |
+| R9 | BLOCKER-002 无租户自助开通：`createTenant` 挂 `@RequirePlatformRole`，仅平台管理员可建租户，无自助注册入口（每新增客户需人工开通 → 复制成本不降） | `aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java:59-63` | T2 增加自助注册/开通路径 + 跨租户越权测试用例（越权 100% 拦截） | 已落地（后端 `POST /api/v1/tenants/self-service` + 越权 100% 拦截；自助开通前端视图待建） |
+| R10 | BLOCKER-003 生产主交付路径单节点：`compose.base.yml` 无副本配置（HA 仅存在于 Helm 路径）→ 客户 SLA 不满足 | `compose/compose.base.yml`（`deploy` 仅 resources，无 replicas）；`k8s/helm/values-prod.yaml:20-31`（replicas=3 + hpa 3–8）；`k8s/helm/templates/services.yaml:197-224` | 客户交付默认走 Helm HA 路径，或为 Compose 提供多副本编排 | 待处理 |
+| R11 | BLOCKER-004 商业漏斗零埋点：无租户级 activation/lead/retention/referral 事实源（增长不可观测 → 优化无靶点） | `.agents/product-metrics-card.md`（funnel_coverage=0/5，GAP-04）；`.agents/product-strategy.md` §3.3 | T3 埋点 activation + 接入 Prometheus；后续补 lead/retention/referral 事实源 | 已缓解（activation 段落地 `tenant_activation_rate`，覆盖 1/5；余 4 段待建） |
+
 ## 结构性缺口（struct_debt，D1–D8）
 
 > 来源：AI-native 完整性评审 + [aiot-ai-coding-wbs.md](file:///Users/aiden/Projects/AIOT-java/.trae/documents/aiot-ai-coding-wbs.md) D1–D8。

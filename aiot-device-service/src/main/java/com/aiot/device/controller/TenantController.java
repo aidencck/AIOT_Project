@@ -105,6 +105,18 @@ public class TenantController {
         return null;
     }
 
+    // ---- 租户自助开通（登录态，无需平台角色） ----
+
+    @Operation(summary = "租户自助开通", description = "登录用户自助创建租户并自动成为所有者（幂等）")
+    @ApiResponse(responseCode = "201", description = "开通成功，返回租户 ID")
+    @ApiResponse(responseCode = "401", description = "未登录")
+    // Implements [T2] 自助开通：仅需 /api/** 默认登录态，不要求平台角色（既有平台 CRUD 鉴权不变）
+    @PostMapping("/self-service")
+    @ResponseStatus(HttpStatus.CREATED)
+    public String selfServiceCreateTenant(@Valid @RequestBody TenantCreateReq req) {
+        return tenantService.selfServiceCreateTenant(req);
+    }
+
     // ---- 租户成员管理（租户内角色） ----
 
     @Operation(summary = "新增租户成员", description = "要求租户管理员(2)及以上")

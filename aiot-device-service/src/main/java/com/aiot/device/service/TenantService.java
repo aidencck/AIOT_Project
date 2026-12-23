@@ -51,4 +51,18 @@ public interface TenantService {
 
     /** 注册开通：加入已有租户（会员）或新建个人租户（所有者），返回用户所属租户 ID。 */
     String provisionTenant(TenantProvisionReq req);
+
+    /**
+     * Implements [T2] 租户自助开通：登录用户自助创建租户并自动成为该租户所有者（tenant_member role=1）。
+     *
+     * <p>鉴权口径：仅需 {@code /api/**} 默认登录态，<b>不</b>要求 {@code @RequirePlatformRole}
+     * （自助开通不削弱既有平台 CRUD 鉴权）。</p>
+     *
+     * <p>幂等语义：若调用方已拥有租户（tenant_member 中 role=OWNER），直接返回既有租户 ID，
+     * 不重复创建，避免同一用户产生多个所有者租户。</p>
+     *
+     * @param req 开通请求（租户名称）
+     * @return 新建或既有的租户 ID
+     */
+    String selfServiceCreateTenant(TenantCreateReq req);
 }

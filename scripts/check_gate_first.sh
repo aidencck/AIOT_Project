@@ -61,7 +61,8 @@ METRIC = re.compile(r"^[a-z][a-z0-9_]{2,}$")
 
 def git(*args):
     r = subprocess.run(["git", "-C", str(root)] + list(args), capture_output=True, text=True)
-    return r.returncode, r.stdout.strip()
+    # 仅去尾部换行：`git status --porcelain` 首行的前导空格是状态列语义，整串 strip 会吞掉首行路径首字符（漏检首个治理文件）
+    return r.returncode, r.stdout.rstrip("\n")
 
 
 def match_globs(path, globs):

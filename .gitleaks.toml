@@ -5,16 +5,39 @@ title = "AIOT Cloud gitleaks config"
 [extend]
 useDefault = true
 
-# 全局误报豁免：7 处均经核实为非凭据（单测固定占位 / 文档示例 / 指标名）
-# 说明：gitleaks generic-api-key 规则对「高熵赋值」误报，以下锚点均为可公开的字面量。
+# 全局误报豁免：仅豁免「Secret（捕获组）本身 === 给定可公开字面量」的误报。
+# 注意：全局 [allowlist].regexes 默认 regexTarget="secret"（对 finding 的 Secret 求匹配），
+#      故无法命中「整行 / 表达式」级误报；该类误报统一由文末 [[rules.allowlists]] + regexTarget="line" 处理。
 [allowlist]
-description = "已核实误报：单测固定 JWT 占位、文档示例 token、Prometheus/Grafana 指标名"
+description = "已核实误报：单测固定 JWT 占位、文档示例 token"
 
 regexes = [
     # ① 4 个 WebMvcTest 共用的固定 JWT 占位（32 hex 字面量，非真实凭据）
     '''0123456789abcdef0123456789abcdef''',
     # ② 文档 api_home_service.md 中已截断的示例 JWT
     '''eyJhbGciOiJIUzI1\.\.\.''',
-    # ③ Prometheus 记录规则名 / Grafana 面板表达式，被 generic-api-key 误判为密钥
-    '''aiot:auth:deny_ratio_5m''',
 ]
+
+# 定向误报豁免（根因修复）：generic-api-key 把 Grafana dashboard / Prometheus 规则里的
+#   aiot:<domain>:<metric> 记录规则名与 PromQL / Loki 表达式误判为 API Key。
+#   根因：命中关键字 "auth" 后，捕获组 Secret = "deny_ratio_5m" 等指标名（高熵 > 3.5）被当作密钥；
+#        而全局 [allowlist].regexes 默认匹配 Secret（非整行），历史字面量豁免 '''aiot:auth:deny_ratio_5m''' 恒不生效。
+#   修复：对本规则追加「路径 + 行内容」双重限定的窄 allowlist，禁止整目录/整仓库通配放宽。
+#         官方默认规则的 regex / entropy / keywords / secretGroup 全部继承（此处仅声明 allowlists）。
+[[rules]]
+id = "generic-api-key"
+# 其余属性从官方默认规则继承
+
+    [[rules.allowlists]]
+    description = "Grafana dashboard JSON / Prometheus rules 中 aiot:<domain>:<metric> 指标表达式（非凭据）"
+    # paths AND regexes 同时满足才豁免
+    condition = "AND"
+    regexTarget = "line"
+    paths = [
+      '''monitoring/grafana/provisioning/dashboards/.*\.json$''',
+      '''monitoring/prometheus/.*\.ya?ml$''',
+    ]
+    regexes = [
+      # 行内出现 expr / record / query 字段且引用 aiot:<domain>:<metric> 度量命名空间
+      '''(?i)["']?(?:expr|record|query)["']?\s*[:=]\s*.*aiot:[a-z_]+:[A-Za-z0-9_:]+''',
+    ]

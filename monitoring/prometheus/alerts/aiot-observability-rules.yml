@@ -246,3 +246,21 @@ groups:
           description: "容器已 300 秒未被 cadvisor 观测到（container_last_seen 过期/消失）或 cadvisor 采集目标整体丢失，容器可能已异常退出，请结合 exit code 定位非0退出。"
           owner: "platform-oncall"
           first_action: "docker ps -a 查看退出容器与 exit code，结合 scripts/docker_ops_monitor.sh events 审计留痕定位根因。"
+
+  # Implements [T3/GAP-04] 增长漏斗「激活」段告警
+  - name: aiot-growth-funnel
+    rules:
+      - alert: TenantActivationRateLow
+        # 阈值 0.2 为可调基线（早期样本少时波动大，可按客户规模/阶段上调）；仅当指标存在时评估，
+        # 指标缺失（无 data）不触发，避免冷启动误报。
+        expr: max(tenant_activation_rate) < 0.2
+        for: 30m
+        labels:
+          severity: warning
+          team: growth
+          service: aiot-device-service
+        annotations:
+          summary: "租户激活率偏低"
+          description: "租户激活率 = tenant_activation_total ÷ 租户总数，低于 0.2 且持续 30 分钟（阈值可调）。激活判据 = 首台设备接入 ∧ 首条命令闭环(desired→ack→影子收敛)；请排查 onboarding 引导、设备配网成功率与 COMMAND_ACK 闭环链路。"
+          owner: "growth-oncall"
+          first_action: "先看 aiot:growth:tenant_activation_total 是否增长；若恒为 0，检查设备配网与 COMMAND_ACK 链路是否已落埋点、aiot.growth.activation.enabled 是否被关停。"

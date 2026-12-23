@@ -1,6 +1,6 @@
 {
   "_comment": "AIOT-GEN: api-endpoints（source: **/src/main/java/**/controller/*Controller.java）。由 scripts/gen_api_manifest.py 生成，禁止手改。顶层键序：count/services/endpoints；endpoint 键序：service/controller/http_method/path/java_file/line/tag/hidden/security；services 元素键序：service/openapi_definition/has_controllers。",
-  "count": 116,
+  "count": 117,
   "services": [
     {
       "service": "aiot-auth-service",
@@ -652,6 +652,17 @@
     {
       "service": "aiot-device-service",
       "controller": "TenantController",
+      "http_method": "POST",
+      "path": "/api/v1/tenants/self-service",
+      "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
+      "line": 114,
+      "tag": true,
+      "hidden": false,
+      "security": true
+    },
+    {
+      "service": "aiot-device-service",
+      "controller": "TenantController",
       "http_method": "DELETE",
       "path": "/api/v1/tenants/{tenantId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
@@ -688,7 +699,7 @@
       "http_method": "GET",
       "path": "/api/v1/tenants/{tenantId}/members",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
-      "line": 125,
+      "line": 137,
       "tag": true,
       "hidden": false,
       "security": true
@@ -699,7 +710,7 @@
       "http_method": "POST",
       "path": "/api/v1/tenants/{tenantId}/members",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
-      "line": 114,
+      "line": 126,
       "tag": true,
       "hidden": false,
       "security": true
@@ -710,7 +721,7 @@
       "http_method": "DELETE",
       "path": "/api/v1/tenants/{tenantId}/members/{userId}",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
-      "line": 148,
+      "line": 160,
       "tag": true,
       "hidden": false,
       "security": true
@@ -721,7 +732,7 @@
       "http_method": "PUT",
       "path": "/api/v1/tenants/{tenantId}/members/{userId}/role",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
-      "line": 135,
+      "line": 147,
       "tag": true,
       "hidden": false,
       "security": true
@@ -732,7 +743,7 @@
       "http_method": "POST",
       "path": "/api/v1/tenants/{tenantId}/switch",
       "java_file": "aiot-device-service/src/main/java/com/aiot/device/controller/TenantController.java",
-      "line": 161,
+      "line": 173,
       "tag": true,
       "hidden": false,
       "security": true

@@ -3,6 +3,8 @@ name: "product-prototype"
 description: "把产品需求/PRD 转成线框图、高保真 mockup、可交互 HTML 原型，并可发布成可分享链接。当用户要求画原型/线框图/wireframe/设计稿/交互 demo/UI 视觉探索时触发。"
 ---
 
+> **项目绑定层**：通用方法 / 产出结构由系统级 `product-team-prototype` 承载；本件只声明项目专属绑定（Agent / 事实源 / 门禁），避免双份维护。
+
 # 产品原型 Agent（Product Prototype）
 
 ## 定位
@@ -42,6 +44,9 @@ description: "把产品需求/PRD 转成线框图、高保真 mockup、可交互
 - 高保真：≥2 方案变体。
 - 可交互：核心流程端到端可点通。
 - 输出路径：`docs/prototypes/<feature-kebab-case>/index.html`。
+- **设计系统脊柱（design-system spine）**：全产物复用**单一视觉语汇源**（色彩 / 字阶 / 间距 / 组件 tokens，收敛到 `design-tokens.css` 或等价声明）并复用 `starter-components/`；**禁止每个原型各写一套 tokens**。有既有品牌/前端 UI 时对齐其 tokens，不另起炉灶。
+- **可访问性（a11y）**：关键交互节点（按钮 / 链接 / 表单）具备语义标签（`<button>` / `<label for>` / alt / aria），对比度满足 WCAG AA；缺语义标签 = 不通过。
+- **引用纪律**：每条设计决策 cite 来源（PRD / 架构图 / 品牌 tokens / creative-design reference），区分事实与推断。
 
 ## 质量门禁（verdict，末尾必给）
 

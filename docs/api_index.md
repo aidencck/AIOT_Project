@@ -5,7 +5,7 @@
 本索引由 `scripts/gen_api_manifest.py` 从各服务 Controller 源（`**/src/main/java/**/controller/*Controller.java`）派生，
 是 API 契约的**全端点视图**，供 `scripts/check_api_doc_drift.sh` 做 COVERAGE=1.0 校验。修改 Controller 后须重跑生成器并同步本文件。
 
-端点总数：**116**，服务数：**6**。
+端点总数：**117**，服务数：**6**。
 
 ## aiot-auth-service（2）
 
@@ -24,7 +24,7 @@
 | POST | `/api/v1/internal/knowledge/search` | `InternalKnowledgeController` |
 | POST | `/api/v1/internal/parser/messages` | `InternalParserController` |
 
-## aiot-device-service（56）
+## aiot-device-service（57）
 
 | Method | Path | Controller |
 | --- | --- | --- |
@@ -76,6 +76,7 @@
 | POST | `/api/v1/provision/token` | `ProvisionController` |
 | GET | `/api/v1/tenants` | `TenantController` |
 | POST | `/api/v1/tenants` | `TenantController` |
+| POST | `/api/v1/tenants/self-service` | `TenantController` |
 | DELETE | `/api/v1/tenants/{tenantId}` | `TenantController` |
 | GET | `/api/v1/tenants/{tenantId}` | `TenantController` |
 | PUT | `/api/v1/tenants/{tenantId}` | `TenantController` |

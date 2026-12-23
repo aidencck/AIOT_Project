@@ -2,8 +2,10 @@
 import { onMounted, reactive, ref } from 'vue';
 import {
   addHomeMember,
+  checkHomePermission,
   createHome,
   deleteHome,
+  getHome,
   getHomeMembers,
   getHomes,
   removeHomeMember,
@@ -36,6 +38,19 @@ const createForm = reactive({
   name: '',
   location: ''
 });
+
+// HOME-03：家庭详情
+const detailId = ref('');
+const detailLoading = ref(false);
+const detail = ref<HomeResp | null>(null);
+
+// HOME-10：权限校验
+const permForm = reactive({
+  homeId: '',
+  minRole: 1
+});
+const permChecking = ref(false);
+const permResult = ref<boolean | null>(null);
 
 function roleLabel(role?: number) {
   switch (role) {
@@ -194,6 +209,47 @@ async function updateRole(home: HomeResp, member: HomeMemberResp, role: number) 
   }
 }
 
+// Implements [HOME-03]：查看家庭详情 GET /api/v1/homes/{homeId}
+async function openDetail(homeId: string) {
+  detailId.value = homeId;
+  detailLoading.value = true;
+  try {
+    detail.value = await getHome(homeId);
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    detailLoading.value = false;
+  }
+}
+
+function closeDetail() {
+  detailId.value = '';
+  detail.value = null;
+}
+
+function usePermHome(homeId: string) {
+  permForm.homeId = homeId;
+  permResult.value = null;
+}
+
+// Implements [HOME-10]：校验用户对家庭的权限 GET /api/v1/homes/{homeId}/permission/check
+async function checkPermission() {
+  if (!permForm.homeId.trim()) {
+    setMessage('homeId 不能为空', 'error');
+    return;
+  }
+  permChecking.value = true;
+  try {
+    permResult.value = await checkHomePermission(permForm.homeId.trim(), permForm.minRole);
+    setMessage(permResult.value ? '权限校验通过' : '权限不足', permResult.value ? 'success' : 'error');
+  } catch (error) {
+    permResult.value = null;
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    permChecking.value = false;
+  }
+}
+
 onMounted(() => {
   void loadHomes();
 });
@@ -234,6 +290,14 @@ onMounted(() => {
         </div>
         <div class="filter-row">
           <span class="admin-user">我的角色：{{ roleLabel(home.role) }}</span>
+          <button
+            class="admin-button admin-button-secondary"
+            :disabled="detailLoading && detailId === home.id"
+            @click="openDetail(home.id)"
+          >
+            {{ detailLoading && detailId === home.id ? '加载中...' : '详情' }}
+          </button>
+          <button class="admin-button admin-button-secondary" @click="usePermHome(home.id)">权限校验</button>
           <button class="admin-button" :disabled="homeActing === home.id" @click="openRename(home)">
             改名
           </button>
@@ -307,6 +371,44 @@ onMounted(() => {
         </tbody>
       </table>
       <p class="table-footer">共 {{ (membersMap[home.id] || []).length }} 名成员</p>
+    </article>
+
+    <!-- HOME-10：权限校验（GET /api/v1/homes/{homeId}/permission/check） -->
+    <article class="panel">
+      <h4>家庭权限校验</h4>
+      <div class="filter-row">
+        <input v-model="permForm.homeId" class="admin-input" placeholder="homeId（必填）" />
+        <select v-model.number="permForm.minRole" class="admin-input">
+          <option :value="1">拥有者（minRole=1）</option>
+          <option :value="2">管理员（minRole=2）</option>
+          <option :value="3">成员（minRole=3）</option>
+        </select>
+        <button class="admin-button" :disabled="permChecking" @click="checkPermission">
+          {{ permChecking ? '校验中...' : '校验权限' }}
+        </button>
+      </div>
+      <ul class="snapshot-list">
+        <li>校验结果: {{ permResult == null ? '-' : permResult ? '有权限' : '无权限' }}</li>
+      </ul>
+    </article>
+
+    <!-- HOME-03：家庭详情（GET /api/v1/homes/{homeId}） -->
+    <article v-if="detailId" class="panel">
+      <div class="panel-row">
+        <h4>家庭详情 · {{ detail?.name || detailId }}</h4>
+        <div class="action-cell">
+          <button class="admin-button admin-button-secondary" :disabled="detailLoading" @click="openDetail(detailId)">
+            {{ detailLoading ? '加载中...' : '刷新详情' }}
+          </button>
+          <button class="admin-button admin-button-secondary" @click="closeDetail">关闭</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <input class="admin-input" :value="detail?.id || detailId" readonly placeholder="家庭ID" />
+        <input class="admin-input" :value="detail?.name || '-'" readonly placeholder="名称" />
+        <input class="admin-input" :value="detail?.location || '-'" readonly placeholder="位置" />
+        <input class="admin-input" :value="roleLabel(detail?.role)" readonly placeholder="我的角色" />
+      </div>
     </article>
   </section>
 </template>

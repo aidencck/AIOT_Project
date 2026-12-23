@@ -79,3 +79,11 @@ groups:
 
       - record: aiot:runtime:up_targets
         expr: sum(up)
+
+      # Implements [T3/GAP-04] 增长漏斗「激活」段：租户激活率（首台设备接入 ∧ 首条命令闭环）
+      - record: aiot:growth:tenant_activation_rate
+        expr: max(tenant_activation_rate)
+
+      # Implements [T3/GAP-04] 增长漏斗「激活」段：累计激活租户数
+      - record: aiot:growth:tenant_activation_total
+        expr: max(tenant_activation_total)

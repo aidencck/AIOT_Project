@@ -48,6 +48,22 @@
 - **链接规则**：wiki-bound 文档禁止 `../` 父级相对链接；引用非 wiki 内容（代码 / 脚本 / 未同步文档）一律用绝对 URL `https://github.com/aidencck/AIOT_Project/blob/main/<path>`。
 - **事实校验**：每篇 wiki 页面须通过 `docs/wiki/wiki-fact-verification-checklist.md`。
 
+### 3.1 文档事实源地图（SSOT Map）
+
+> 原则：同一口径只允许一个事实源（信源），其余均为带校验位的投影（对齐 `AGENTS.md` §0.2 不变式 I1）。
+> 全量镜像 / 同名文件与漂移明细登记于 [`docs/DOC_FRAGMENTATION_LEDGER.md`](DOC_FRAGMENTATION_LEDGER.md)。
+
+| 文档类别 | 唯一事实源（SSOT 路径） | 投影 / 副本（路径） | 同步方式 | 校验门禁 |
+|---|---|---|---|---|
+| 服务与拓扑（端口 / 服务表 / 成熟度 / 职责） | `scripts/lib/services.json` | `.trae/knowledge/architecture-map.md`（§1）、根 `README.md`（项目状态列） | 生成器 `python3 scripts/gen_topology.py`（生成区禁手改） | `scripts/check_code_doc_drift.sh`（D1–D4） |
+| API 端点 / 契约 | `scripts/lib/api_endpoints.json`（由 Controller 源码派生） | `docs/api_index.md`、`docs/api_admin_console.md`、`docs/api_device_service.md`、`docs/api_home_service.md` | 生成器 `python3 scripts/gen_api_manifest.py`（manifest 禁手改） | `scripts/check_api_doc_drift.sh`、`scripts/check_api_route_coverage.sh` |
+| API 错误码 | `aiot-common/src/main/java/com/aiot/common/api/ResultCode.java` | `docs/api_error_codes.md`（表格区由生成器重写） | 生成器 `python3 scripts/gen_error_codes.py` | `scripts/check_error_code_doc.sh` |
+| 产品能力（已落地 / 未落地） | `.trae/governance/capability-register.json` | `docs/wiki/capability-matrix.md`（已落地）、`docs/wiki/planned-capabilities-register.md`（未落地）、`docs/PROJECT_STATUS.md`（任务勾选） | 手工登记 + 门禁校验 | `scripts/check_capability_closure.sh` |
+| 用户任务（入口→结果闭环） | `.trae/governance/user-task-register.json` | 前端视图 / 后端端点（交叉引用 `scripts/lib/api_endpoints.json`）/ 证据 | 手工登记 + 门禁校验 | `scripts/check_user_task_closure.sh` |
+| 产品战略 | `.agents/product-strategy.md`（唯一总纲） | 支撑件：`.agents/product-marketing.md`、`docs/product/PRODUCT_STRATEGY_PRD.md`、`.agents/product-metrics-card.md` | 手工（总纲 frontmatter `sub_sources` 引用） | 无独立机门；口径收敛见 `docs/DOC_FRAGMENTATION_LEDGER.md` |
+| Wiki 镜像 | 主仓库 `docs/`（+ 根 `AIoT_IceMaker_Product_Definition.md`） | `.wiki-sync/`（GitHub Wiki 镜像仓库） | 脚本 `scripts/sync_wiki.sh`（strip frontmatter → 镜像 → push） | `scripts/sync_wiki.sh --check`（MISS / LINK-DRIFT / DIFF） |
+| 根规则红线 | `.cursorrules` | 根 `AGENTS.md`（副本） | 手工 + 镜像校验 | `scripts/check_vibe_gates.sh`（5 域双向一致）、`scripts/check_code_doc_drift.sh` D5 |
+
 ## 4. Wiki 同步流程
 
 1. 新增 / 变更 wiki-bound 文档 → 同步更新 `scripts/sync_wiki.sh` 的 manifest 白名单。

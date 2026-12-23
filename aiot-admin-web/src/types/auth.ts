@@ -15,3 +15,21 @@ export interface LoginResp {
   globalUserId: string;
   nickname: string;
 }
+
+// 个人资料（ACC-03 ~ ACC-06 / GET|PUT|DELETE /api/v1/users/me）
+export interface UserProfileResp {
+  userId: string;
+  globalUserId: string;
+  phone?: string;
+  nickname?: string;
+}
+
+export interface UserUpdateReq {
+  nickname?: string;
+  phone?: string;
+}
+
+export interface ChangePasswordReq {
+  oldPassword: string;
+  newPassword: string;
+}

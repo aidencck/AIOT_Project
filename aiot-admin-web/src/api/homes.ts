@@ -12,6 +12,18 @@ export function getHomes() {
   return http.get<HomeResp[], HomeResp[]>('/api/v1/homes');
 }
 
+// HOME-03：查看家庭详情 GET /api/v1/homes/{homeId}
+export function getHome(homeId: string) {
+  return http.get<HomeResp, HomeResp>(`/api/v1/homes/${homeId}`);
+}
+
+// HOME-10：校验用户对家庭的权限 GET /api/v1/homes/{homeId}/permission/check
+export function checkHomePermission(homeId: string, minRole: number) {
+  return http.get<boolean, boolean>(`/api/v1/homes/${homeId}/permission/check`, {
+    params: { minRole }
+  });
+}
+
 export function createHome(data: HomeCreateReq) {
   return http.post<string, string>('/api/v1/homes', data);
 }

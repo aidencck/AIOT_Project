@@ -1,0 +1,13 @@
+{
+  "asset_type": "white_bg",
+  "channel": "amazon,taobao",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3",
+  "prompt_ref": "genimg:hub-white-iso-v1",
+  "status": "review",
+  "background": "white",
+  "has_overlay": false,
+  "locale": "zh-CN,en-US",
+  "caption_cn": "AIoT 智能家庭网关",
+  "caption_en": "AIoT Smart Home Hub"
+}

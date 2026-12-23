@@ -37,8 +37,9 @@ aiot:
     platform:
       admin-phones: ${AIOT_PLATFORM_ADMIN_PHONES:}
   # Implements [T3/P2]：tenant_member 为平台级跨租户映射表，不参与行级租户拦截（tenant 主数据已在拦截器默认忽略表内）
+  # Implements [T1]：商业化计量三表（usage_metering/tenant_plan/tenant_quota）按 tenant_id 显式过滤（与 tenant_member 同策略）
   tenant:
-    ignore-tables: ${AIOT_TENANT_IGNORE_TABLES:tenant_member}
+    ignore-tables: ${AIOT_TENANT_IGNORE_TABLES:tenant_member,usage_metering,tenant_plan,tenant_quota}
   home-service:
     base-url: ${AIOT_HOME_SERVICE_URL:lb://aiot-home-service}
   rule-service:

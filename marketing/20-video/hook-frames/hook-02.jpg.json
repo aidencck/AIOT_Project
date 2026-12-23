@@ -1,0 +1,11 @@
+{
+  "asset_type": "hook_frame",
+  "channel": "douyin,tiktok,reels,shorts",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/20-video/storyboard.md#Hook (变体2 证据式)",
+  "prompt_ref": "genimg:hook-02-proof-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "1,000 台设备并发接入，指令闭环收敛 100%",
+  "caption_en": "1,000 devices, 100% convergence."
+}

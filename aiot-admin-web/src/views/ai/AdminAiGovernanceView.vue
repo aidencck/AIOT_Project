@@ -2,8 +2,14 @@
 import { onMounted, reactive, ref } from 'vue';
 import {
   getAiBusinessLiveFlow,
+  getAiEvalReportByScene,
   getAiEvalReports,
-  getAiPersistenceQuery
+  getAiPersistenceHistoryDetail,
+  getAiPersistenceQuery,
+  getAiPersistenceStatus,
+  getRuleEngineBusinessLiveFlow,
+  getRuleEnginePersistenceHistoryDetail,
+  getRuleEnginePersistenceQuery
 } from '@/api/admin';
 import { drainAiControlPlane } from '@/api/ops';
 import { useAuthStore } from '@/stores/auth';
@@ -11,7 +17,12 @@ import { getErrorMessage } from '@/utils/error';
 import type {
   AdminAiEvalReport,
   AdminBusinessLiveFlow,
-  AdminHistoryItem
+  AdminHistoryItem,
+  AdminPersistenceQueryResponse,
+  AiBusinessLiveFlowStatus,
+  AiEvalReport,
+  AiPersistenceHistoryDetail,
+  AiPersistenceStatusResp
 } from '@/types/admin';
 import type { ControlPlaneDrainResp } from '@/types/ops';
 
@@ -30,6 +41,32 @@ const drainForm = reactive({
   batchSize: undefined as number | undefined,
   stores: ''
 });
+
+// OPS-19：指定场景 AI 评测回归门结果
+const sceneType = ref('');
+const sceneEvalLoading = ref(false);
+const sceneEval = ref<AiEvalReport | null>(null);
+
+// OPS-20：AI 持久化状态
+const persistenceStatus = ref<AiPersistenceStatusResp | null>(null);
+const persistenceStatusLoading = ref(false);
+
+// OPS-21：查询 AI 持久化数据（rule-engine）
+const persistenceQuery = ref<AdminPersistenceQueryResponse | null>(null);
+const persistenceQueryLoading = ref(false);
+
+// OPS-22：AI 业务实时流（rule-engine）
+const liveFlowStatus = ref<AiBusinessLiveFlowStatus | null>(null);
+const liveFlowLoading = ref(false);
+
+// OPS-08 / OPS-23：AI 持久化历史明细
+const historyForm = reactive({
+  reportType: '',
+  occurredAt: undefined as number | undefined
+});
+const historyLoading = ref(false);
+const historyDetail = ref<AiPersistenceHistoryDetail | null>(null);
+const historyDetailSource = ref<'admin-console' | 'rule-engine' | ''>('');
 
 function setMessage(text: string, type: 'success' | 'error' = 'success') {
   message.value = text;
@@ -72,6 +109,83 @@ async function drain() {
     setMessage(getErrorMessage(error), 'error');
   } finally {
     draining.value = false;
+  }
+}
+
+// Implements [OPS-19]：指定场景 AI 评测回归门结果 GET /api/v1/admin/ai/evals/{sceneType}/regression-gate
+async function loadSceneEval() {
+  if (!sceneType.value.trim()) {
+    setMessage('sceneType 不能为空', 'error');
+    return;
+  }
+  sceneEvalLoading.value = true;
+  try {
+    sceneEval.value = await getAiEvalReportByScene(sceneType.value.trim());
+  } catch (error) {
+    sceneEval.value = null;
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    sceneEvalLoading.value = false;
+  }
+}
+
+// Implements [OPS-20]：查看 AI 持久化状态 GET /api/v1/admin/ai/persistence/status
+async function loadPersistenceStatus() {
+  persistenceStatusLoading.value = true;
+  try {
+    persistenceStatus.value = await getAiPersistenceStatus();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    persistenceStatusLoading.value = false;
+  }
+}
+
+// Implements [OPS-21]：查询 AI 持久化数据 GET /api/v1/admin/ai/persistence/query
+async function loadPersistenceQuery() {
+  persistenceQueryLoading.value = true;
+  try {
+    persistenceQuery.value = await getRuleEnginePersistenceQuery();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    persistenceQueryLoading.value = false;
+  }
+}
+
+// Implements [OPS-22]：查看 AI 业务实时流 GET /api/v1/admin/ai/persistence/business-live-flow
+async function loadLiveFlowStatus() {
+  liveFlowLoading.value = true;
+  try {
+    liveFlowStatus.value = await getRuleEngineBusinessLiveFlow();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    liveFlowLoading.value = false;
+  }
+}
+
+// Implements [OPS-08] / [OPS-23]：查看 AI 持久化历史明细
+// OPS-08 → admin-console 镜像；OPS-23 → rule-engine 原端点
+async function loadHistoryDetail(source: 'admin-console' | 'rule-engine') {
+  if (!historyForm.reportType.trim() || historyForm.occurredAt == null) {
+    setMessage('reportType 与 occurredAt 不能为空', 'error');
+    return;
+  }
+  historyLoading.value = true;
+  historyDetailSource.value = source;
+  try {
+    const reportType = historyForm.reportType.trim();
+    const occurredAt = historyForm.occurredAt;
+    historyDetail.value =
+      source === 'admin-console'
+        ? await getAiPersistenceHistoryDetail(reportType, occurredAt)
+        : await getRuleEnginePersistenceHistoryDetail(reportType, occurredAt);
+  } catch (error) {
+    historyDetail.value = null;
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    historyLoading.value = false;
   }
 }
 
@@ -182,6 +296,111 @@ onMounted(() => {
           </tr>
         </tbody>
       </table>
+    </article>
+
+    <!-- OPS-08 / OPS-23：AI 持久化历史明细（admin-console 镜像 / rule-engine 原端点） -->
+    <article class="panel">
+      <h4>AI 持久化历史明细（OPS-08 / OPS-23）</h4>
+      <div class="filter-row">
+        <input v-model="historyForm.reportType" class="admin-input" placeholder="reportType（必填）" />
+        <input
+          v-model.number="historyForm.occurredAt"
+          class="admin-input"
+          type="number"
+          placeholder="occurredAt（毫秒时间戳，必填）"
+        />
+        <button
+          class="admin-button"
+          :disabled="historyLoading"
+          @click="loadHistoryDetail('admin-console')"
+        >
+          {{ historyLoading && historyDetailSource === 'admin-console' ? '加载中...' : '查询明细（OPS-08）' }}
+        </button>
+        <button
+          class="admin-button admin-button-secondary"
+          :disabled="historyLoading"
+          @click="loadHistoryDetail('rule-engine')"
+        >
+          {{ historyLoading && historyDetailSource === 'rule-engine' ? '加载中...' : '查询明细（OPS-23）' }}
+        </button>
+      </div>
+      <ul v-if="historyDetail" class="snapshot-list">
+        <li>reportType: {{ historyDetail.reportType || '-' }}</li>
+        <li>occurredAt: {{ historyDetail.occurredAt ?? '-' }}</li>
+        <li>reportPath: {{ historyDetail.reportPath || '-' }}</li>
+        <li>exists: {{ historyDetail.exists == null ? '-' : historyDetail.exists ? '是' : '否' }}</li>
+        <li>operator: {{ historyDetail.operator || '-' }}</li>
+        <li>scene: {{ historyDetail.scene || '-' }}</li>
+        <li>message: {{ historyDetail.message || '-' }}</li>
+      </ul>
+    </article>
+
+    <!-- OPS-19：指定场景 AI 评测回归门结果 -->
+    <article class="panel">
+      <h4>指定场景回归门结果（OPS-19）</h4>
+      <div class="filter-row">
+        <input v-model="sceneType" class="admin-input" placeholder="sceneType（必填）" />
+        <button class="admin-button" :disabled="sceneEvalLoading" @click="loadSceneEval">
+          {{ sceneEvalLoading ? '查询中...' : '查询回归门' }}
+        </button>
+      </div>
+      <ul v-if="sceneEval" class="snapshot-list">
+        <li>sceneType: {{ sceneEval.sceneType || '-' }}</li>
+        <li>reportPath: {{ sceneEval.reportPath || '-' }}</li>
+        <li>exists: {{ sceneEval.exists == null ? '-' : sceneEval.exists ? '是' : '否' }}</li>
+        <li>gatePassed: {{ sceneEval.gatePassed == null ? '-' : sceneEval.gatePassed ? '通过' : '未通过' }}</li>
+        <li>generatedAt: {{ sceneEval.generatedAt ?? '-' }}</li>
+      </ul>
+    </article>
+
+    <div class="two-column-grid">
+      <!-- OPS-20：AI 持久化状态 -->
+      <article class="panel">
+        <div class="panel-row">
+          <h4>AI 持久化状态（OPS-20）</h4>
+          <button class="admin-button" :disabled="persistenceStatusLoading" @click="loadPersistenceStatus">
+            {{ persistenceStatusLoading ? '加载中...' : '查询状态' }}
+          </button>
+        </div>
+        <textarea
+          class="admin-input admin-textarea"
+          :value="persistenceStatus ? JSON.stringify(persistenceStatus, null, 2) : ''"
+          readonly
+          placeholder="持久化状态"
+        ></textarea>
+      </article>
+
+      <!-- OPS-21：查询 AI 持久化数据 -->
+      <article class="panel">
+        <div class="panel-row">
+          <h4>查询持久化数据（OPS-21）</h4>
+          <button class="admin-button" :disabled="persistenceQueryLoading" @click="loadPersistenceQuery">
+            {{ persistenceQueryLoading ? '加载中...' : '查询数据' }}
+          </button>
+        </div>
+        <textarea
+          class="admin-input admin-textarea"
+          :value="persistenceQuery ? JSON.stringify(persistenceQuery, null, 2) : ''"
+          readonly
+          placeholder="持久化查询结果"
+        ></textarea>
+      </article>
+    </div>
+
+    <!-- OPS-22：AI 业务实时流 -->
+    <article class="panel">
+      <div class="panel-row">
+        <h4>AI 业务实时流（OPS-22）</h4>
+        <button class="admin-button" :disabled="liveFlowLoading" @click="loadLiveFlowStatus">
+          {{ liveFlowLoading ? '加载中...' : '查询实时流' }}
+        </button>
+      </div>
+      <textarea
+        class="admin-input admin-textarea"
+        :value="liveFlowStatus ? JSON.stringify(liveFlowStatus, null, 2) : ''"
+        readonly
+        placeholder="业务实时流状态"
+      ></textarea>
     </article>
   </section>
 </template>

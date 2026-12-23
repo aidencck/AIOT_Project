@@ -1,0 +1,11 @@
+{
+  "asset_type": "detail",
+  "channel": "amazon,taobao",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3 (P1,P7)",
+  "prompt_ref": "genimg:detail-macro-texture-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "工艺细节 · 顶部环形指示灯",
+  "caption_en": "Craft detail · top light ring"
+}

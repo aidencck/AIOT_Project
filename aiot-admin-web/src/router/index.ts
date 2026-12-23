@@ -72,6 +72,14 @@ const router = createRouter({
           component: () => import('@/views/tenants/TenantManagementView.vue')
         },
         {
+          path: '/account',
+          component: () => import('@/views/account/AccountProfileView.vue')
+        },
+        {
+          path: '/ai-diagnosis',
+          component: () => import('@/views/ai/AiDiagnosisView.vue')
+        },
+        {
           path: '/commands',
           component: () => import('@/views/commands/DeviceCommandView.vue')
         }

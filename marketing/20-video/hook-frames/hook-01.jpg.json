@@ -1,0 +1,11 @@
+{
+  "asset_type": "hook_frame",
+  "channel": "douyin,tiktok,reels,shorts",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/20-video/storyboard.md#Hook (变体1 痛点式)",
+  "prompt_ref": "genimg:hook-01-painpoint-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "十几个 App，还是管不好一个家",
+  "caption_en": "Ten apps, still one messy home."
+}

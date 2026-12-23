@@ -201,6 +201,46 @@ public class TenantServiceImpl implements TenantService {
         return tenantId;
     }
 
+    // ---- 租户自助开通 ----
+
+    @Override
+    @Transactional(rollbackFor = Exception.class, readOnly = false)
+    public String selfServiceCreateTenant(TenantCreateReq req) {
+        UserContext.UserInfo user = UserContext.get();
+        if (user == null || !StringUtils.hasText(user.getUserId())) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "缺少用户身份上下文");
+        }
+        String userId = user.getUserId();
+
+        // Implements [T2] 幂等：调用方已拥有租户（role=OWNER）则直接返回，不重复创建
+        String ownedTenantId = findOwnedTenantId(userId);
+        if (ownedTenantId != null) {
+            return ownedTenantId;
+        }
+
+        Tenant tenant = new Tenant();
+        tenant.setName(req.getName());
+        tenant.setStatus(STATUS_ENABLED);
+        tenantRepository.insert(tenant);
+
+        // 复用既有成员写入逻辑，调用方自动成为所有者（role=1）
+        TenantMemberAddReq memberReq = new TenantMemberAddReq();
+        memberReq.setUserId(userId);
+        memberReq.setRole(TenantRole.OWNER.getCode());
+        addMember(tenant.getId(), memberReq);
+
+        return tenant.getId();
+    }
+
+    /** 查询调用方作为所有者（role=OWNER）的任一租户 ID；无则返回 {@code null}。 */
+    private String findOwnedTenantId(String userId) {
+        LambdaQueryWrapper<TenantMember> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(TenantMember::getUserId, userId)
+                .eq(TenantMember::getRole, TenantRole.OWNER.getCode());
+        List<TenantMember> owned = tenantMemberRepository.selectList(wrapper);
+        return owned.isEmpty() ? null : owned.get(0).getTenantId();
+    }
+
     private Tenant requireTenant(String tenantId) {
         Tenant tenant = tenantRepository.selectById(tenantId);
         if (tenant == null) {

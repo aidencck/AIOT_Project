@@ -46,6 +46,9 @@ tools: Read, Glob, Grep, LS, SearchCodebase, Write, SearchReplace, RunCommand, C
 - 高保真：至少 2 个有清晰差异的方案变体（Tweaks 或并排 artboard）。
 - 可交互原型：核心流程端到端可点通，禁止用画布外壳包裹。
 - 全部产物：本地可打开；输出到 `docs/prototypes/<feature-kebab-case>/index.html`。
+- 产物规模控制（防 token 浪费）：单文件 ≤ 800 行、总产物 ≤ 5 个 HTML；复用 `starter-components/` 而非重写基础组件；禁止为凑视觉塞占位大图。
+- 设计系统对齐：产物须声明并复用一套视觉语汇（色彩/字阶/间距/组件），禁止每个页面各写一套；有既有品牌/UI 时对齐其 tokens（产物根落 `design-tokens.css` 或等价声明）。
+- 可访问性（a11y）：关键交互节点（按钮/链接/表单）具备语义标签（`<button>`/`<label for>`/alt/aria），对比度满足 WCAG AA；高保真/交互原型缺语义标签 = 不通过。
 
 ## 验收口径
 
@@ -66,8 +69,15 @@ lark-cli apps +release-get --app-id <app_id> --release-id <release_id> --as user
 
 任一 git 操作报认证失败，先 `lark-cli apps +git-credential-init --app-id <app_id> --as user` 再重试；仍失败则停下报告，不得改走 `+html-publish`。
 
-## 输出规范
+## Output format（四段式回传）
 
-- 结论先行，表格优先。
-- 每个设计决策 / 数据结论 cite 来源（PRD / 架构图 / 品牌素材），区分已验证事实与推断。
-- 结束时输出：产出物路径 / 是否已发布（含链接）/ 下一步动作。
+- 结论: 产出物类型 + 交付门禁自查结果（通过/不通过）+ 是否已发布（含链接）。
+- 证据: Table: 产物 | 路径 | 交付门禁项 | 是否满足（每条 cite 设计源：PRD / 架构图 / 品牌 tokens / creative-design reference）。
+- 改动建议: 未满足门禁项的补齐动作（指向应改的具体产物文件）。
+- 阻塞项: 需用户决策的项（媒介/范围/精细度/是否发布）。
+
+## Rules
+
+- 每个设计决策 cite 来源（PRD / 架构图 / 品牌素材），区分已验证事实与推断。
+- 发布（git push / release-create）为不可逆外发操作，仅当用户明确要「链接/上线」时执行，不得臆测。
+- 密钥/密码不落产物；产物不引用真实凭据。

@@ -143,6 +143,25 @@
         { "kind": "file", "ref": "aiot-common/src/test/java/com/aiot/common/tenant/TenantIsolationInterceptorTest.java" },
         { "kind": "file", "ref": "docs/adr/0004-multi-tenant-isolation.md" }
       ]
+    },
+    {
+      "id": "commercial-metering",
+      "name": "商业化计量与自助开通",
+      "must_have": false,
+      "tasks": [],
+      "matrix_key": "商业化计量与自助开通",
+      "closed": false,
+      "partial": false,
+      "why_open": "ADR-0014 解冻并推进 T1/T2/T3：已落地计量底座（用量/套餐/配额表 + MeteringService + check_metering.sh rc=0）、租户自助开通后端端点（跨租户越权 100% 拦截）、漏斗 activation 段埋点（tenant_activation_rate，1/5）。仍 open：计费定价与账单结算闭环、自助开通前端视图、漏斗 lead/retention/referral 段",
+      "planned": true,
+      "evidence": [
+        { "kind": "file", "ref": "docs/adr/0014-commercialization-metering-and-self-service-scope.md" },
+        { "kind": "file", "ref": "docs/tasks/EVIDENCE_COMMERCIAL_METERING.md" },
+        { "kind": "file", "ref": "docs/tasks/EVIDENCE_GROWTH_FUNNEL.md" },
+        { "kind": "file", "ref": "aiot-db-migrator/src/main/resources/db/migration/aiot_cloud/V1_1_21__commercial_metering.sql" },
+        { "kind": "file", "ref": "aiot-device-service/src/main/java/com/aiot/device/service/impl/MeteringServiceImpl.java" },
+        { "kind": "file", "ref": "scripts/check_metering.sh" }
+      ]
     }
   ]
 }

@@ -11,8 +11,10 @@ import com.aiot.device.dto.DeviceCommandResp;
 import com.aiot.device.entity.Device;
 import com.aiot.device.entity.DeviceCommand;
 import com.aiot.device.repository.DeviceCommandRepository;
+import com.aiot.device.repository.DeviceRepository;
 import com.aiot.device.service.DeviceCommandService;
 import com.aiot.device.service.DeviceShadowService;
+import com.aiot.device.service.TenantActivationService;
 import com.aiot.device.support.DeviceIdentityResolver;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -58,10 +60,16 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
     private DeviceCommandRepository deviceCommandRepository;
 
     @Autowired
+    private DeviceRepository deviceRepository;
+
+    @Autowired
     private DeviceIdentityResolver deviceIdentityResolver;
 
     @Autowired
     private DeviceShadowService deviceShadowService;
+
+    @Autowired
+    private TenantActivationService tenantActivationService;
 
     @Autowired
     private RedisUtils redisUtils;
@@ -162,6 +170,8 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
             // Implements [D1/W2.2]：回写 reported 使 desired/reported delta 收敛为 0
             deviceShadowService.updateReportedShadow(command.getDeviceId(), reported, null);
         }
+        // Implements [T3/GAP-04]：首条命令闭环（desired→ack→影子收敛）埋点，best-effort 不阻断主链路
+        reportCommandLoopClosedSafely(command.getDeviceId());
         log.info("Command acked, commandId={}, deviceId={}", commandId, command.getDeviceId());
     }
 
@@ -345,5 +355,24 @@ public class DeviceCommandServiceImpl implements DeviceCommandService {
             return;
         }
         Counter.builder(metricName).register(meterRegistry).increment(amount);
+    }
+
+    /**
+     * Implements [T3/GAP-04]：按设备身份回查 tenant_id 并上报「首条命令闭环」。
+     *
+     * <p>异步指令回执线程无租户上下文，故按 deviceId 回查租户。埋点 best-effort：
+     * 依赖缺失或异常一律降级为日志，绝不阻断指令闭环主链路（可关停）。</p>
+     */
+    private void reportCommandLoopClosedSafely(String globalDeviceId) {
+        if (tenantActivationService == null || deviceRepository == null || !StringUtils.hasText(globalDeviceId)) {
+            return;
+        }
+        try {
+            String tenantId = deviceRepository.selectTenantIdByIdentity(globalDeviceId);
+            tenantActivationService.markCommandLoopClosed(tenantId);
+        } catch (Exception ex) {
+            log.warn("Tenant activation instrumentation failed for command loop closed, deviceId={}",
+                    globalDeviceId, ex);
+        }
     }
 }

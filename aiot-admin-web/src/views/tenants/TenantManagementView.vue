@@ -8,6 +8,7 @@ import {
   getTenantMembers,
   getTenants,
   removeTenantMember,
+  selfServiceCreateTenant,
   switchTenant,
   updateTenant,
   updateTenantMemberRole
@@ -42,6 +43,12 @@ const messageType = ref<'success' | 'error'>('success');
 const createForm = reactive({
   name: ''
 });
+
+// ACC-17：租户自助开通（登录态，无需平台管理员）
+const selfForm = reactive({
+  name: ''
+});
+const selfSubmitting = ref(false);
 
 const memberForm = reactive<MemberForm>({
   userId: '',
@@ -105,6 +112,25 @@ async function submit() {
     setMessage(getErrorMessage(error), 'error');
   } finally {
     submitting.value = false;
+  }
+}
+
+// Implements [ACC-17]：租户自助开通 POST /api/v1/tenants/self-service
+async function submitSelf() {
+  if (!selfForm.name.trim()) {
+    setMessage('租户名称不能为空', 'error');
+    return;
+  }
+  selfSubmitting.value = true;
+  try {
+    const tenantId = await selfServiceCreateTenant({ name: selfForm.name.trim() });
+    setMessage(`租户自助开通成功：${tenantId}`, 'success');
+    selfForm.name = '';
+    await loadTenants();
+  } catch (error) {
+    setMessage(getErrorMessage(error), 'error');
+  } finally {
+    selfSubmitting.value = false;
   }
 }
 
@@ -273,6 +299,16 @@ onMounted(() => {
         <button class="admin-button" :disabled="submitting" @click="submit">
           {{ submitting ? '创建中...' : '新建租户' }}
         </button>
+      </div>
+
+      <!-- ACC-17：租户自助开通（SaaS 自助注册，登录态即可） -->
+      <h4 class="form-row">租户自助开通</h4>
+      <div class="filter-row">
+        <input v-model="selfForm.name" class="admin-input" placeholder="租户名称（必填）" />
+        <button class="admin-button" :disabled="selfSubmitting" @click="submitSelf">
+          {{ selfSubmitting ? '开通中...' : '自助开通' }}
+        </button>
+        <small class="table-footer">POST /api/v1/tenants/self-service（无需平台管理员）</small>
       </div>
 
       <table class="admin-table">

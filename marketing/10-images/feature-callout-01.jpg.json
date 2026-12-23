@@ -1,0 +1,11 @@
+{
+  "asset_type": "feature_callout",
+  "channel": "amazon,taobao,web",
+  "sku": "AIOT-HUB-001",
+  "source_ref": "marketing/00-anchor/anchoring-card.md#3 (P1)",
+  "prompt_ref": "genimg:callout-concurrency-v1",
+  "status": "review",
+  "locale": "zh-CN,en-US",
+  "caption_cn": "千级设备并发接入，指令闭环影子收敛 100%",
+  "caption_en": "1,000-device concurrency, 100% shadow convergence"
+}

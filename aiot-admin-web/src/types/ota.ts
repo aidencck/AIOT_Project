@@ -22,3 +22,17 @@ export interface OtaUpgradeTaskCreateReq {
   packageId: string;
   deviceIds: string[];
 }
+
+// OTA 升级任务（DEV-24/26 / GET /api/v1/ota/tasks、GET /api/v1/ota/tasks/{taskId}）
+export interface OtaUpgradeTaskResp {
+  taskId: string;
+  homeId?: string;
+  productKey?: string;
+  packageId?: string;
+  targetVersion?: string;
+  status?: number;
+  successCount?: number;
+  failedCount?: number;
+  totalCount?: number;
+  createdAt?: number;
+}

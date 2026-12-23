@@ -394,6 +394,66 @@ class TenantServiceImplTest {
         assertEquals(ResultCode.TENANT_NOT_FOUND, ex.getResultCode());
     }
 
+    // ---- ⑦自助开通（Implements [T2]） ----
+
+    @Test
+    void selfServiceCreateTenant_shouldCreateTenantAndBecomeOwner() {
+        UserContext.set(new UserContext.UserInfo("u-self", "gu-self", "13800138000"));
+        when(tenantMemberRepository.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of());
+        when(tenantRepository.insert(any(Tenant.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, Tenant.class).setId("t-self");
+            return 1;
+        });
+        when(tenantRepository.selectById("t-self")).thenReturn(enabledTenant("t-self"));
+        when(tenantMemberRepository.selectRole("t-self", "u-self")).thenReturn(null);
+
+        TenantCreateReq req = new TenantCreateReq();
+        req.setName("自助租户");
+
+        String tenantId = tenantService.selfServiceCreateTenant(req);
+
+        assertEquals("t-self", tenantId);
+        ArgumentCaptor<Tenant> tenantCaptor = ArgumentCaptor.forClass(Tenant.class);
+        verify(tenantRepository).insert(tenantCaptor.capture());
+        assertEquals("自助租户", tenantCaptor.getValue().getName());
+        assertEquals(1, tenantCaptor.getValue().getStatus());
+        ArgumentCaptor<TenantMember> memberCaptor = ArgumentCaptor.forClass(TenantMember.class);
+        verify(tenantMemberRepository).insert(memberCaptor.capture());
+        assertEquals("t-self", memberCaptor.getValue().getTenantId());
+        assertEquals("u-self", memberCaptor.getValue().getUserId());
+        assertEquals(TenantRole.OWNER.getCode(), memberCaptor.getValue().getRole());
+    }
+
+    @Test
+    void selfServiceCreateTenant_shouldBeIdempotentWhenAlreadyOwner() {
+        UserContext.set(new UserContext.UserInfo("u-self", "gu-self", "13800138000"));
+        TenantMember owned = new TenantMember();
+        owned.setTenantId("t-owned");
+        owned.setUserId("u-self");
+        owned.setRole(TenantRole.OWNER.getCode());
+        when(tenantMemberRepository.selectList(any(LambdaQueryWrapper.class))).thenReturn(List.of(owned));
+
+        TenantCreateReq req = new TenantCreateReq();
+        req.setName("重复开通");
+
+        String tenantId = tenantService.selfServiceCreateTenant(req);
+
+        assertEquals("t-owned", tenantId, "重复自助开通应幂等返回既有租户");
+        verify(tenantRepository, never()).insert(any(Tenant.class));
+        verify(tenantMemberRepository, never()).insert(any(TenantMember.class));
+    }
+
+    @Test
+    void selfServiceCreateTenant_shouldRejectWhenNoUserContext() {
+        TenantCreateReq req = new TenantCreateReq();
+        req.setName("未登录");
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> tenantService.selfServiceCreateTenant(req));
+        assertEquals(ResultCode.UNAUTHORIZED, ex.getResultCode());
+        verify(tenantRepository, never()).insert(any(Tenant.class));
+    }
+
     private Tenant enabledTenant(String id) {
         Tenant tenant = new Tenant();
         tenant.setId(id);

@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { getWorkbench } from '@/api/admin';
+import { getAdminConsoleOverview, getLatestClosure, getWorkbench } from '@/api/admin';
 import { getDashboardOverview } from '@/api/ops';
 import { useAuthStore } from '@/stores/auth';
-import type { AdminWorkbench } from '@/types/admin';
+import type { AdminLatestClosure, AdminOverview, AdminWorkbench } from '@/types/admin';
 import type { DashboardOverview } from '@/types/ops';
 
 const authStore = useAuthStore();
 const loading = ref(false);
 const workbench = ref<AdminWorkbench | null>(null);
 const opsOverview = ref<DashboardOverview | null>(null);
+// OPS-02 / OPS-04
+const adminOverview = ref<AdminOverview | null>(null);
+const latestClosure = ref<AdminLatestClosure | null>(null);
 
 function dash(value?: number) {
   return value == null ? '-' : `${value}`;
@@ -40,12 +43,17 @@ const topStats = computed(() => {
 async function loadWorkbench() {
   loading.value = true;
   try {
-    const [data, opsData] = await Promise.all([
-      getWorkbench(authStore.selectedHomeId || undefined),
-      getDashboardOverview()
+    const homeId = authStore.selectedHomeId || undefined;
+    const [data, opsData, overviewData, closureData] = await Promise.all([
+      getWorkbench(homeId),
+      getDashboardOverview(),
+      getAdminConsoleOverview(homeId),
+      getLatestClosure(homeId)
     ]);
     workbench.value = data;
     opsOverview.value = opsData;
+    adminOverview.value = overviewData;
+    latestClosure.value = closureData;
     if (!authStore.selectedHomeId && data.selectedHomeId) {
       authStore.setSelectedHomeId(data.selectedHomeId);
     }
@@ -135,6 +143,57 @@ onMounted(() => {
           </tr>
         </tbody>
       </table>
+    </article>
+
+    <!-- OPS-02：控制台总览 -->
+    <article class="panel">
+      <h4>控制台总览（OPS-02）</h4>
+      <div class="stats-grid">
+        <article class="panel stat-panel">
+          <span class="panel-label">家庭数</span>
+          <strong class="panel-value">{{ dash(adminOverview?.homeCount) }}</strong>
+        </article>
+        <article class="panel stat-panel">
+          <span class="panel-label">成员数</span>
+          <strong class="panel-value">{{ dash(adminOverview?.memberCount) }}</strong>
+        </article>
+        <article class="panel stat-panel">
+          <span class="panel-label">产品数</span>
+          <strong class="panel-value">{{ dash(adminOverview?.productCount) }}</strong>
+        </article>
+        <article class="panel stat-panel">
+          <span class="panel-label">设备数</span>
+          <strong class="panel-value">{{ dash(adminOverview?.deviceCount) }}</strong>
+        </article>
+        <article class="panel stat-panel">
+          <span class="panel-label">OTA任务数</span>
+          <strong class="panel-value">{{ dash(adminOverview?.otaTaskCount) }}</strong>
+        </article>
+        <article class="panel stat-panel">
+          <span class="panel-label">今日告警</span>
+          <strong class="panel-value">{{ dash(adminOverview?.todayAlarmCount) }}</strong>
+        </article>
+      </div>
+      <ul class="snapshot-list">
+        <li>待处理工单: {{ dash(adminOverview?.pendingWorkOrderCount) }}</li>
+        <li>一次性解决率: {{ dash(adminOverview?.oneTimeResolveRate) }}</li>
+        <li>AI 门禁就绪/通过: {{ dash(adminOverview?.aiEvalReadyCount) }}/{{ dash(adminOverview?.aiEvalPassedCount) }}</li>
+        <li>读模式: {{ adminOverview?.aiPersistenceReadMode || '-' }}</li>
+      </ul>
+    </article>
+
+    <!-- OPS-04：最近闭环结果 -->
+    <article class="panel">
+      <h4>最近闭环结果（OPS-04）</h4>
+      <ul class="snapshot-list">
+        <li>selectedHomeId: {{ latestClosure?.selectedHomeId || '-' }}</li>
+        <li>家庭数: {{ (latestClosure?.homes || []).length }}</li>
+        <li>成员数: {{ (latestClosure?.members || []).length }}</li>
+        <li>产品数: {{ (latestClosure?.products || []).length }}</li>
+        <li>设备数: {{ (latestClosure?.devices || []).length }}</li>
+        <li>OTA任务数: {{ (latestClosure?.otaTasks || []).length }}</li>
+        <li>AI报告数: {{ (latestClosure?.aiEvalReports || []).length }}</li>
+      </ul>
     </article>
   </section>
 </template>

@@ -42,8 +42,8 @@
 
 | 项 | 内容 |
 |---|---|
-| 定义 | read-only Agent（security-auditor / consistency-analyzer / schema-validator / system-boundary-analyzer / test-coverage-analyzer）产生写操作的次数 |
-| 公式/采集方式 | 对 5 个 read-only Agent 的每轮产出做写操作审计（改文件 / 写库 / 发命令副作用），计数即违规数 |
+| 定义 | read-only Agent（security-auditor / consistency-analyzer / schema-validator / spec-reviewer / system-boundary-analyzer / test-coverage-analyzer）产生写操作的次数 |
+| 公式/采集方式 | 对 6 个 read-only Agent 的每轮产出做写操作审计（改文件 / 写库 / 发命令副作用），计数即违规数 |
 | 数据源 | 会话动作日志 / git diff 归属核对 / 平台执行审计 |
 | 阈值 | =0（硬门禁） |
 | 频率 | 周巡检 |
