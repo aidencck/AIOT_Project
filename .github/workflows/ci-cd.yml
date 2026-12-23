@@ -397,6 +397,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # 收窄到「变更文件」所需的父提交：默认 fetch-depth=1 为浅克隆，HEAD~1 缺失会让
+          # 下方「弱密钥」门禁静默回退为扫描全仓（git ls-files）→ 误报历史文件。取 depth=2 修复。
+          fetch-depth: 2
 
       - name: Secret scan with Gitleaks
         uses: gitleaks/gitleaks-action@v2
@@ -461,6 +465,10 @@ jobs:
                   pair = re.split(r"[:=]", striped, maxsplit=1)
                   key = pair[0].strip() if pair else ""
                   value = pair[1].strip() if len(pair) > 1 else ""
+                  # 跳过模板/占位值（Helm {{ .Values.x }}、shell ${X}/${{ }}）：
+                  # 仅判「硬编码字面量」，模板表达式非弱密钥，避免误报（如 k8s helm _secrets.yaml）。
+                  if "{{" in value or "${" in value:
+                      continue
                   if secret_key_re.search(key) and weak_value_re.search(value):
                       violations.append(f"{rel_path}:{idx}: {striped}")
 
