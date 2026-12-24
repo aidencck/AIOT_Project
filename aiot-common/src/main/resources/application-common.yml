@@ -37,6 +37,9 @@ aiot:
   security:
     jwt:
       secret: ${AIOT_JWT_SECRET}
+    # DeviceSecretCodec 为 aiot-common 的全局 @Component（各服务均扫描），主密钥缺失即 fail-fast。
+    # 统一在共享配置映射 env（与 auth/device 覆盖值同口径），避免仅 auth/device 可用、其余服务启动即崩。
+    device-secret-key: ${AIOT_DEVICE_SECRET_KEY:}
   device-service:
     base-url: ${AIOT_DEVICE_SERVICE_URL:lb://aiot-device-service}
   data-parser:
