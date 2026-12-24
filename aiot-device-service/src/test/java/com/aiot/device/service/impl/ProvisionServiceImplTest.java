@@ -86,7 +86,7 @@ class ProvisionServiceImplTest {
         Product product = new Product();
         product.setProductKey("pk-1");
         when(productRepository.selectOne(any())).thenReturn(product);
-        when(redisUtils.buildKey(eq("device"), eq("provision"), anyString()))
+        when(redisUtils.buildGlobalKey(eq("device"), eq("provision"), anyString()))
                 .thenAnswer(invocation -> "aiot:device:provision:" + invocation.getArgument(2, String.class));
 
         String token = provisionService.generateProvisionToken("pk-1", "sn-1", "dn-1", "home-1");
@@ -97,6 +97,20 @@ class ProvisionServiceImplTest {
     }
 
     @Test
+    void provisionToken_shouldUseTenantInvariantGlobalKeyNotTenantScopedBuildKey() {
+        // 回归防护（key 前缀分裂）：令牌发放（带鉴权，存在租户上下文）与兑换（公开端点，无租户上下文）
+        // 上下文不同，令牌 Key 必须为恒定全局格式（buildGlobalKey），禁用带租户前缀的 buildKey。
+        when(redisUtils.buildGlobalKey(eq("device"), eq("provision"), anyString()))
+                .thenAnswer(invocation -> "aiot:device:provision:" + invocation.getArgument(2, String.class));
+
+        String token = provisionService.generateProvisionToken("pk-1", "sn-1", "dn-1", "home-1");
+
+        assertNotNull(token);
+        verify(redisUtils).buildGlobalKey(eq("device"), eq("provision"), eq(token));
+        verify(redisUtils, never()).buildKey(eq("device"), eq("provision"), anyString());
+    }
+
+    @Test
     void provisionDevice_shouldReuseCredentialWhenDeviceAlreadyExists() {
         ProvisionReq req = new ProvisionReq();
         req.setProvisionToken("t-1");
@@ -104,7 +118,7 @@ class ProvisionServiceImplTest {
         req.setDeviceSn("sn-1");
         req.setDeviceName("dn-1");
 
-        when(redisUtils.buildKey("device", "provision", "t-1")).thenReturn("aiot:device:provision:t-1");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-1")).thenReturn("aiot:device:provision:t-1");
         when(redisUtils.getAndDelete("aiot:device:provision:t-1"))
                 .thenReturn("{\"homeId\":\"home-1\",\"productKey\":\"pk-1\",\"deviceSn\":\"sn-1\",\"deviceName\":\"dn-1\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-1:sn:sn-1")).thenReturn("aiot:device:provision-lock:pk-1:sn:sn-1");
@@ -143,7 +157,7 @@ class ProvisionServiceImplTest {
         req.setDeviceSn("sn-1");
         req.setDeviceName("dn-1");
 
-        when(redisUtils.buildKey("device", "provision", "t-1")).thenReturn("aiot:device:provision:t-1");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-1")).thenReturn("aiot:device:provision:t-1");
         when(redisUtils.getAndDelete("aiot:device:provision:t-1"))
                 .thenReturn("{\"homeId\":\"home-1\",\"productKey\":\"pk-1\",\"deviceSn\":\"sn-1\",\"deviceName\":\"dn-1\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-1:sn:sn-1")).thenReturn("aiot:device:provision-lock:pk-1:sn:sn-1");
@@ -175,7 +189,7 @@ class ProvisionServiceImplTest {
         req.setDeviceSn("sn-2");
         req.setAuthIdentity("auth-2");
 
-        when(redisUtils.buildKey("device", "provision", "t-2")).thenReturn("aiot:device:provision:t-2");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-2")).thenReturn("aiot:device:provision:t-2");
         when(redisUtils.getAndDelete("aiot:device:provision:t-2"))
                 .thenReturn("{\"homeId\":\"home-2\",\"productKey\":\"pk-2\",\"deviceSn\":\"sn-2\",\"deviceName\":\"dn-2\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-2:sn:sn-2")).thenReturn("aiot:device:provision-lock:pk-2:sn:sn-2");
@@ -208,7 +222,7 @@ class ProvisionServiceImplTest {
         req.setDeviceSn("sn-claim");
         req.setDeviceName("dn-claim");
 
-        when(redisUtils.buildKey("device", "provision", "t-claim")).thenReturn("aiot:device:provision:t-claim");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-claim")).thenReturn("aiot:device:provision:t-claim");
         when(redisUtils.getAndDelete("aiot:device:provision:t-claim"))
                 .thenReturn("{\"homeId\":\"home-8\",\"productKey\":\"pk-1\",\"deviceSn\":\"sn-claim\",\"deviceName\":\"dn-claim\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-1:sn:sn-claim")).thenReturn("aiot:device:provision-lock:pk-1:sn:sn-claim");
@@ -243,7 +257,7 @@ class ProvisionServiceImplTest {
         req.setDeviceSn("sn-1");
         req.setDeviceName("dn-1");
 
-        when(redisUtils.buildKey("device", "provision", "t-3")).thenReturn("aiot:device:provision:t-3");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-3")).thenReturn("aiot:device:provision:t-3");
         when(redisUtils.getAndDelete("aiot:device:provision:t-3"))
                 .thenReturn("{\"homeId\":\"home-1\",\"productKey\":\"pk-1\",\"deviceSn\":\"sn-1\",\"deviceName\":\"dn-1\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-1:sn:sn-1")).thenReturn("aiot:device:provision-lock:pk-1:sn:sn-1");
@@ -272,7 +286,7 @@ class ProvisionServiceImplTest {
         req.setDeviceSn("sn-1");
         req.setDeviceName("dn-1");
 
-        when(redisUtils.buildKey("device", "provision", "t-4")).thenReturn("aiot:device:provision:t-4");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-4")).thenReturn("aiot:device:provision:t-4");
         when(redisUtils.getAndDelete("aiot:device:provision:t-4"))
                 .thenReturn("{\"homeId\":\"home-1\",\"productKey\":\"pk-1\",\"deviceSn\":\"sn-1\",\"deviceName\":\"dn-1\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-1:sn:sn-1")).thenReturn("aiot:device:provision-lock:pk-1:sn:sn-1");
@@ -303,7 +317,7 @@ class ProvisionServiceImplTest {
         req.setGlobalDeviceId("gdev-compat");
         req.setAuthIdentity("auth-compat");
 
-        when(redisUtils.buildKey("device", "provision", "t-compat")).thenReturn("aiot:device:provision:t-compat");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-compat")).thenReturn("aiot:device:provision:t-compat");
         when(redisUtils.getAndDelete("aiot:device:provision:t-compat"))
                 .thenReturn("{\"homeId\":\"home-1\",\"productKey\":\"pk-1\",\"deviceSn\":\"sn-compat\",\"deviceName\":\"dn-compat\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-1:sn:sn-compat")).thenReturn("aiot:device:provision-lock:pk-1:sn:sn-compat");
@@ -341,7 +355,7 @@ class ProvisionServiceImplTest {
         req.setProductKey("pk-3");
         req.setDeviceSn("sn-only");
 
-        when(redisUtils.buildKey("device", "provision", "t-sn-only")).thenReturn("aiot:device:provision:t-sn-only");
+        when(redisUtils.buildGlobalKey("device", "provision", "t-sn-only")).thenReturn("aiot:device:provision:t-sn-only");
         when(redisUtils.getAndDelete("aiot:device:provision:t-sn-only"))
                 .thenReturn("{\"homeId\":\"home-3\",\"productKey\":\"pk-3\",\"deviceSn\":\"sn-only\"}");
         when(redisUtils.buildKey("device", "provision-lock", "pk-3:sn:sn-only")).thenReturn("aiot:device:provision-lock:pk-3:sn:sn-only");

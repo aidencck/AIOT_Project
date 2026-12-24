@@ -100,7 +100,9 @@ public class ProvisionServiceImpl implements ProvisionService {
 
         String auditId = UUID.randomUUID().toString();
         String token = UUID.randomUUID().toString().replace("-", "");
-        String redisKey = redisUtils.buildKey("device", "provision", token);
+        // 令牌为全局唯一 UUID，且「发放（带鉴权，存在租户上下文）」与「兑换（公开端点，无租户上下文）」
+        // 处于不同上下文：必须用恒定全局 Key，否则同一令牌读写落到不同 Key，兑换恒 40101（见 known-risks R6 同类 key 前缀分裂）。
+        String redisKey = redisUtils.buildGlobalKey("device", "provision", token);
         ProvisionTokenPayload payload = new ProvisionTokenPayload(homeId, productKey, normalizedDeviceSn, normalizedDeviceName);
         redisUtils.set(redisKey, toJson(payload), tokenTtlSeconds, TimeUnit.SECONDS);
         log.info("Provision token issued, auditId={}, homeId={}, productKey={}, deviceSn={}, deviceName={}, tokenKey={}, ttlSeconds={}",
@@ -114,7 +116,8 @@ public class ProvisionServiceImpl implements ProvisionService {
             throw new BusinessException(ResultCode.VALIDATE_FAILED, "配网 Token 不能为空");
         }
         String auditId = UUID.randomUUID().toString();
-        String redisKey = redisUtils.buildKey("device", "provision", req.getProvisionToken());
+        // 与发放端同口径：恒定全局 Key（兑换端为公开端点、无租户上下文，禁带租户前缀）。
+        String redisKey = redisUtils.buildGlobalKey("device", "provision", req.getProvisionToken());
         Object tokenPayloadObj = redisUtils.getAndDelete(redisKey);
         if (tokenPayloadObj == null) {
             log.warn("Provision token invalid, auditId={}, tokenKey={}", auditId, maskToken(redisKey));
