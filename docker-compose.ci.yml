@@ -1,7 +1,7 @@
 services:
   aiot-home-service:
     ports:
-      - "18083:8083"
+      - "19083:8083"
 
   aiot-device-service:
     ports:

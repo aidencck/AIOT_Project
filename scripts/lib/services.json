@@ -141,7 +141,7 @@
     },
     "ci": {
       "host_ports": {
-        "aiot-home-service": 18083,
+        "aiot-home-service": 19083,
         "aiot-device-service": 18081,
         "aiot-auth-service": 18082
       }

@@ -1350,7 +1350,7 @@ jobs:
       - name: Run service communication suite
         env:
           BASE_GATEWAY: http://127.0.0.1:8080
-          BASE_HOME: http://127.0.0.1:18083
+          BASE_HOME: http://127.0.0.1:19083
           BASE_DEVICE: http://127.0.0.1:18081
           BASE_AUTH: http://127.0.0.1:18082
           ARTIFACT_DIR: ${{ github.workspace }}/artifacts/service-communication/suite

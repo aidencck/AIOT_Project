@@ -69,7 +69,7 @@ mvn -B -pl aiot-db-migrator -P aiot-home flyway:validate flyway:migrate > "${ART
 # 步骤2：等待所有核心服务就绪，包括网关和各个业务服务的健康检查端点
 echo "[2/6] Wait gateway and services"
 wait_for_url "${BASE_GATEWAY}/actuator/health/readiness" 240 3
-wait_for_url "${BASE_HOME:-http://127.0.0.1:18083}/actuator/health/readiness" 240 3
+wait_for_url "${BASE_HOME:-http://127.0.0.1:19083}/actuator/health/readiness" 240 3
 wait_for_url "${BASE_DEVICE:-http://127.0.0.1:18081}/actuator/health/readiness" 240 3
 wait_for_url "${BASE_AUTH:-http://127.0.0.1:18082}/actuator/health/readiness" 240 3
 
