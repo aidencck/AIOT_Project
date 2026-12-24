@@ -1261,6 +1261,12 @@ jobs:
     needs: [detect-changes, build-and-test, communication-guard, db-migration-validate]
     runs-on: ubuntu-latest
     if: needs.detect-changes.outputs.has_changes == 'true'
+    env:
+      # CI 平台管理员手机号（非机密，仅放行 ephemeral CI 的产品目录写操作）：
+      # /api/v1/products 全端点带 @RequirePlatformRole，PlatformRoleService fail-closed（白名单为空恒拒）。
+      # docker-compose.yml device-service 的 AIOT_PLATFORM_ADMIN_PHONES 由宿主环境插值，
+      # 故须经 GITHUB_ENV 注入；bootstrap 注册用户须用同一手机号，单点定义、两处引用。
+      CI_PLATFORM_ADMIN_PHONE: "13900000000"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -1300,6 +1306,9 @@ jobs:
             echo "AIOT_DEVICE_SECRET_KEY=$(openssl rand -hex 32)"
             # 环境标识：compose env_file 路径与 dev profile 激活均依赖 AIOT_ENV=dev。
             echo "AIOT_ENV=dev"
+            # 平台管理员白名单：dev compose 默认留空（fail-closed：留空=禁止产品目录写）。
+            # CI 须显式注入，docker-compose.yml 的 AIOT_PLATFORM_ADMIN_PHONES 于 up 时由此宿主变量插值。
+            echo "AIOT_PLATFORM_ADMIN_PHONES=${CI_PLATFORM_ADMIN_PHONE}"
           } >> "${GITHUB_ENV}"
 
       # compose 对缺失 env_file 硬失败，而 compose/env/*/runtime.env 被 .gitignore 排除
@@ -1344,6 +1353,8 @@ jobs:
       - name: Bootstrap communication seed data
         env:
           BASE_GATEWAY: http://127.0.0.1:8080
+          # 与 AIOT_PLATFORM_ADMIN_PHONES 同值：bootstrap 建产品 / 列产品需平台角色。
+          PHONE: ${{ env.CI_PLATFORM_ADMIN_PHONE }}
           ARTIFACT_DIR: ${{ github.workspace }}/artifacts/service-communication/bootstrap
         run: ./scripts/bootstrap_service_communication_ci.sh
 
