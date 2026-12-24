@@ -62,9 +62,11 @@ export FLYWAY_AIOT_HOME_USER="root"
 export FLYWAY_AIOT_HOME_PASSWORD="${MYSQL_PASSWORD}"
 
 # 步骤1：执行Flyway数据库迁移，先校验再执行迁移，日志输出到产物目录便于排查
+# -Dflyway.ignoreMigrationPatterns='*:pending'：全新库首次执行时 validate 会因「已解析未应用」失败，
+# 与 CI 的 Validate Flyway Migrations / perf job 同口径忽略 pending 再 migrate（幂等，复跑亦安全）。
 echo "[1/6] Run Flyway"
-mvn -B -pl aiot-db-migrator -P aiot-cloud flyway:validate flyway:migrate > "${ARTIFACT_DIR}/flyway-aiot-cloud.log" 2>&1
-mvn -B -pl aiot-db-migrator -P aiot-home flyway:validate flyway:migrate > "${ARTIFACT_DIR}/flyway-aiot-home.log" 2>&1
+mvn -B -pl aiot-db-migrator -P aiot-cloud -Dflyway.ignoreMigrationPatterns='*:pending' flyway:validate flyway:migrate > "${ARTIFACT_DIR}/flyway-aiot-cloud.log" 2>&1
+mvn -B -pl aiot-db-migrator -P aiot-home -Dflyway.ignoreMigrationPatterns='*:pending' flyway:validate flyway:migrate > "${ARTIFACT_DIR}/flyway-aiot-home.log" 2>&1
 
 # 步骤2：等待所有核心服务就绪，包括网关和各个业务服务的健康检查端点
 echo "[2/6] Wait gateway and services"
