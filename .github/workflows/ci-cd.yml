@@ -398,9 +398,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          # 收窄到「变更文件」所需的父提交：默认 fetch-depth=1 为浅克隆，HEAD~1 缺失会让
-          # 下方「弱密钥」门禁静默回退为扫描全仓（git ls-files）→ 误报历史文件。取 depth=2 修复。
-          fetch-depth: 2
+          # 取全量历史（depth=0）：
+          #  1) gitleaks-action 需按 `<before>^..<after>` 计算提交区间，浅克隆下父提交不可达
+          #     会报 "fatal: ambiguous argument '<sha>^..<sha>': unknown revision" 并静默零字节扫描后失败；
+          #  2) 下方「弱密钥」门禁的 `git diff HEAD~1 HEAD` 也需要 HEAD~1 可达（depth 0 为其超集）。
+          fetch-depth: 0
 
       - name: Secret scan with Gitleaks
         uses: gitleaks/gitleaks-action@v2
