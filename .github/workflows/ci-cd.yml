@@ -405,7 +405,7 @@ jobs:
           fetch-depth: 0
 
       - name: Secret scan with Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # 显式指定仓库根 .gitleaks.toml（inherit 官方默认规则 + 已核实误报豁免），避免依赖隐式自动发现
