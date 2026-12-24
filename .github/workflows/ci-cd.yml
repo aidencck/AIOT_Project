@@ -1295,7 +1295,40 @@ jobs:
             echo "AIOT_INTERNAL_TOKEN=$(openssl rand -hex 16)"
             echo "AIOT_EMQX_WEBHOOK_SECRET=$(openssl rand -hex 16)"
             echo "AIOT_JWT_SECRET=$(openssl rand -hex 32)"
+            # DeviceSecretCodec 默认 fail-fast（aiot.security.device-secret-required=true）：
+            # 主密钥缺失即拒绝启动。与 runtime-smoke/perf job 同口径补齐第 6 个必需密钥。
+            echo "AIOT_DEVICE_SECRET_KEY=$(openssl rand -hex 32)"
+            # 环境标识：compose env_file 路径与 dev profile 激活均依赖 AIOT_ENV=dev。
+            echo "AIOT_ENV=dev"
           } >> "${GITHUB_ENV}"
+
+      # compose 对缺失 env_file 硬失败，而 compose/env/*/runtime.env 被 .gitignore 排除
+      # （CI checkout 后不存在 → 失败 A：`env file .../compose/env/dev/runtime.env not found`）。
+      # 故此处按 SSOT 样例 compose/env/dev/.env.example + 本 job 已生成的 ephemeral secrets
+      # 就地生成 runtime.env（仅存在于 ephemeral runner 工作区，不入库、无真实密钥入库）。
+      # 注：Compose 会对 env_file 内容做 `${VAR}` 插值（已实测），故密钥用宿主环境变量自引用。
+      - name: Generate compose runtime.env (communication stack)
+        run: |
+          mkdir -p compose/env/dev
+          cp compose/env/dev/.env.example compose/env/dev/runtime.env
+          {
+            echo ""
+            echo "# === CI 运行时生成段（communication job）：容器网络内连接拓扑 + 密钥引用 ==="
+            echo "# host 一律取 compose 服务名；密钥引用宿主 ephemeral 环境变量（docker compose up 时插值，值来自本 job GITHUB_ENV）"
+            echo "NACOS_SERVER_ADDR=nacos:8848"
+            echo "REDIS_HOST=aiot-redis"
+            echo "REDIS_PORT=6379"
+            echo "EMQX_HOST=aiot-emqx"
+            echo "EMQX_API_USER=admin"
+            echo "MYSQL_PASSWORD=\${MYSQL_PASSWORD}"
+            echo "EMQX_API_PASSWORD=\${EMQX_API_PASSWORD}"
+            echo "AIOT_JWT_SECRET=\${AIOT_JWT_SECRET}"
+            echo "AIOT_INTERNAL_TOKEN=\${AIOT_INTERNAL_TOKEN}"
+            echo "AIOT_EMQX_WEBHOOK_SECRET=\${AIOT_EMQX_WEBHOOK_SECRET}"
+            echo "AIOT_DEVICE_SECRET_KEY=\${AIOT_DEVICE_SECRET_KEY}"
+          } >> compose/env/dev/runtime.env
+          echo "Generated compose/env/dev/runtime.env (keys only, values redacted):"
+          grep -oE '^[A-Za-z_][A-Za-z0-9_]*=' compose/env/dev/runtime.env | tr -d '=' | sort -u
 
       - name: Start communication stack
         env:
@@ -1303,8 +1336,10 @@ jobs:
           EMQX_API_USER: admin
         run: |
           set -euo pipefail
+          # nacos 必起：网关路由全部为 lb://（Nacos 服务发现），未起 nacos 则
+          # /api/v1/homes/** 与 /api/v1/emqx/** 经网关转发时无实例可用 → 503，套件必失败。
           docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build \
-            mysql redis emqx aiot-gateway aiot-home-service aiot-rule-engine aiot-device-service aiot-auth-service
+            mysql redis emqx nacos aiot-gateway aiot-home-service aiot-rule-engine aiot-device-service aiot-auth-service
 
       - name: Bootstrap communication seed data
         env:
