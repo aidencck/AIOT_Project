@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SignUtilsTest {
 
@@ -25,5 +26,11 @@ class SignUtilsTest {
         String sigB = SignUtils.signWithHmacSha256(data, "secret-key-b");
 
         assertNotEquals(sigA, sigB);
+    }
+
+    @Test
+    void signWithHmacSha256_shouldWrapFailureAsRuntimeException() {
+        // 非法密钥（null）触发底层异常，签名工具需统一包装为 RuntimeException
+        assertThrows(RuntimeException.class, () -> SignUtils.signWithHmacSha256("client1", null));
     }
 }
