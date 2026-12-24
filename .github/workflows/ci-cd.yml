@@ -935,6 +935,10 @@ jobs:
           export AIOT_INTERNAL_TOKEN="$(openssl rand -hex 16)"
           export AIOT_EMQX_WEBHOOK_SECRET="$(openssl rand -hex 16)"
           export AIOT_JWT_SECRET="$(openssl rand -hex 32)"
+          # DeviceSecretCodec 默认 fail-fast（aiot.security.device-secret-required=true）：主密钥缺失即拒绝启动。
+          # 冒烟原先只注入 5 个必需密钥，漏 AIOT_DEVICE_SECRET_KEY → aiot-device-service 启动即崩
+          # （IllegalStateException: aiot.security.device-secret-key 未配置…）。补齐第 6 个必需密钥。
+          export AIOT_DEVICE_SECRET_KEY="$(openssl rand -hex 32)"
           artifact_dir="${GITHUB_WORKSPACE}/artifacts/runtime-smoke"
           mkdir -p "${artifact_dir}"
 

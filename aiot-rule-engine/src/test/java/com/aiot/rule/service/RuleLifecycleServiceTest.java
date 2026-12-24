@@ -38,6 +38,7 @@ class RuleLifecycleServiceTest {
     private RuleActionExecutor ruleActionExecutor;
     private RedisUtils redisUtils;
     private AiRuleDraftRepository aiRuleDraftRepository;
+    private RuleDraftDedupService ruleDraftDedupService;
     private RuleLifecycleService ruleLifecycleService;
 
     @BeforeEach
@@ -48,12 +49,17 @@ class RuleLifecycleServiceTest {
         aiRuleDraftRepository = mock(AiRuleDraftRepository.class);
         // Implements [P0-C] 默认放行草稿唯一键占位（SETNX 成功），聚焦草稿创建主流程
         when(redisUtils.setIfAbsent(anyString(), any(), anyLong(), any(TimeUnit.class))).thenReturn(true);
+        ruleDraftDedupService = new RuleDraftDedupService(
+                ruleDefinitionRepository,
+                redisUtils,
+                aiRuleDraftRepository
+        );
         ruleLifecycleService = new RuleLifecycleService(
                 ruleDefinitionRepository,
                 redisUtils,
                 ruleActionExecutor,
                 mock(OpsClosureService.class),
-                aiRuleDraftRepository
+                ruleDraftDedupService
         );
     }
 

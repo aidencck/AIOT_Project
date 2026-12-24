@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
 /**
  * AI 规则草稿唯一键登记仓储（MySQL 持久化兜底）。
  *
- * <p>仅承载「活跃草稿业务唯一键」的落库与释放，供 {@code RuleLifecycleService.draftRule}
+ * <p>仅承载「活跃草稿业务唯一键」的落库与释放，供 {@code RuleDraftDedupService}
  * 在并发下由唯一索引 {@code uk_ai_rule_draft_scope} 兜底（插入冲突经 Spring 转换为
  * {@code DuplicateKeyException}）。规则草稿正文仍存 Redis {@code aiot:rule:definitions}，
  * 本仓储只做唯一键占位。</p>

@@ -3,27 +3,19 @@ package com.aiot.rule.service;
 import com.aiot.common.dto.ai.AiDiagnosisRequest;
 import com.aiot.common.dto.ai.AiDiagnosisResponse;
 import com.aiot.rule.model.RuleDefinition;
-import com.aiot.rule.repository.RuleDefinitionRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.concurrent.Executor;
 
 @Slf4j
 @Service
 public class AiRuleDraftGenerationService {
 
-    private final RuleDefinitionRepository ruleDefinitionRepository;
-    private final Executor executor;
+    private final RuleDraftDedupService ruleDraftDedupService;
 
-    public AiRuleDraftGenerationService(RuleDefinitionRepository ruleDefinitionRepository,
-                                        @Qualifier("applicationTaskExecutor") Executor executor) {
-        this.ruleDefinitionRepository = ruleDefinitionRepository;
-        this.executor = executor;
+    public AiRuleDraftGenerationService(RuleDraftDedupService ruleDraftDedupService) {
+        this.ruleDraftDedupService = ruleDraftDedupService;
     }
 
     public void generateDraftIfEligible(AiDiagnosisRequest request, AiDiagnosisResponse response) {
@@ -34,31 +26,16 @@ public class AiRuleDraftGenerationService {
         if (eventType == null) {
             return;
         }
-        boolean draftExists = ruleDefinitionRepository.findAll().stream()
-                .anyMatch(rule -> "DRAFT".equals(rule.getStatus())
-                        && Objects.equals(request.getDeviceId(), rule.getConditionDeviceId())
-                        && Objects.equals(eventType, rule.getConditionEventType()));
-        if (draftExists) {
-            log.info("规则草案已存在，跳过重复生成, deviceId={}, eventType={}", request.getDeviceId(), eventType);
-            return;
-        }
         List<String> recommendedActions = response.getRecommendedActions();
         String actionPayload = recommendedActions == null || recommendedActions.isEmpty()
                 ? response.getSummary()
                 : String.join("；", recommendedActions);
-        RuleDefinition ruleDefinition = RuleDefinition.builder()
-                .ruleId(UUID.randomUUID().toString())
-                .requirement(response.getSummary())
-                .conditionEventType(eventType)
-                .conditionDeviceId(request.getDeviceId())
-                .actionType("ALARM_CREATE")
-                .actionPayload(actionPayload)
-                .status("DRAFT")
-                .approvedBy(null)
-                .diagnosisId(response.getDiagnosisId())
-                .build();
-        ruleDefinitionRepository.save(ruleDefinition);
-        log.info("规则草案生成成功, ruleId={}, deviceId={}, eventType={}", ruleDefinition.getRuleId(), request.getDeviceId(), eventType);
+        // Implements [P0-C] 诊断触发路径复用受保护草稿创建：① 业务查重 → ② Redis SETNX 占位 → ③ DB 唯一键兜底。
+        // 关闭此前仅「查后写」的 TOCTOU 竞态；与手工起草路径 RuleLifecycleService.draftRule 共用唯一实现，消除 dedup 语义漂移。
+        RuleDefinition draft = ruleDraftDedupService.createDraftIfAbsent(eventType, request.getDeviceId(),
+                response.getSummary(), "ALARM_CREATE", actionPayload, response.getDiagnosisId());
+        log.info("规则草案生成/命中, ruleId={}, deviceId={}, eventType={}",
+                draft == null ? null : draft.getRuleId(), request.getDeviceId(), eventType);
     }
 
     private String mapEventType(String sceneType) {

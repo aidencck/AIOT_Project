@@ -117,12 +117,18 @@ except Exception:
 #  - 改为按 HEAD 关联采集（--commit HEAD）：HEAD 有自己的 completed run → 如实记录其
 #    conclusion/headBranch；HEAD 尚无 completed run（当前 run 进行中 / 首跑）→
 #    available=false，交由 check_ci_health 按「待判定」放行，由本次 run 决定，不再误锁。
-# 真实红灯仍阻断：HEAD 的 completed run = failure 时如实记录，门禁照常判红。
+#  - 再按 workflow 收口（--workflow ci-cd.yml）：门禁 SSOT `gates.json#ci_health.ci_job`
+#    = product-readiness-guard（位于 ci-cd.yml），判据 evidence 亦锚定 ci-cd.yml。
+#    不过滤时，同 HEAD 上任意 workflow（如 Dependabot「dynamic」依赖提交 run、CodeQL）
+#    的结论会按 created 倒序抢占 `--limit 1` 名次 → 真实 CI 红却被无关成功 run 掩盖（假绿）。
+#    故采样必须限定到被治理的 workflow 本体。
+# 真实红灯仍阻断：HEAD 的 ci-cd.yml completed run = failure 时如实记录，门禁照常判红。
 ci_state = {"available": False}
 try:
     head_sha = git("rev-parse", "HEAD")
     r = subprocess.run(
         ["gh", "run", "list", "--status", "completed", "--commit", head_sha,
+         "--workflow", "ci-cd.yml",
          "--limit", "1", "--json", "conclusion,status,headBranch,headSha"],
         capture_output=True, text=True, timeout=10,
     )

@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -42,10 +43,15 @@ class HomeDeviceCompensationServiceTest {
                 os.write(body);
             }
         });
+        // 默认执行器为单线程串行处理；显式线程池避免与客户端 keep-alive 交互时的排队等待。
+        server.setExecutor(Executors.newCachedThreadPool());
         server.start();
 
         CrossServiceHttpProperties properties = new CrossServiceHttpProperties();
-        properties.setTimeoutMs(1500L);
+        // CI 抗抖动：真实 HttpServer + Reactor Netty 在冷 JVM/受争抢 runner 上首连可达秒级，
+        // 原 1500ms 会间歇性 TimeoutException（main CI 实测 flaky）。放宽到 15s，仅影响本用例
+        // 的等待上限，不放宽任何生产/门禁阈值。
+        properties.setTimeoutMs(15000L);
         properties.setMaxRetries(0);
         properties.setRetryBackoffMs(1L);
         properties.setCircuitBreakerFailureThreshold(3);

@@ -20,19 +20,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Java（多模块 Maven）+ Python（edge/ 与 training/ 边缘训练代码）
-        language: [ 'java', 'python' ]
+        include:
+          # Java（多模块 Maven）：手动构建。CodeQL autobuild 会先下载指定 Maven 发行版
+          # （mvn -B dependency:copy -Dmaven-version=3.8.9），在 Maven Central 限流（HTTP 429）时
+          # 直接 `Failed to download Maven version 3.8.9` 失败 → 改用 setup-java 自带的 mvn + 缓存，
+          # 只做源码编译供 CodeQL 抽取，规避外部发行版下载这一确定性失败源。
+          - language: java
+            build_mode: manual
+          # Python（edge/ 与 training/ 边缘训练代码）：解释型，无需构建。
+          - language: python
+            build_mode: none
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        if: matrix.language == 'java'
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build_mode }}
 
-      - name: Autobuild
-        uses: github/codeql-action/autobuild@v3
+      - name: Build Java sources for analysis
+        if: matrix.language == 'java'
+        run: mvn -B -DskipTests -Djacoco.skip=true compile
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v3

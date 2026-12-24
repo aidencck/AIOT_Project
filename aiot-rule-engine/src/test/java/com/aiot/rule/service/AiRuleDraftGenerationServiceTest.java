@@ -3,45 +3,55 @@ package com.aiot.rule.service;
 import com.aiot.common.dto.ai.AiDiagnosisRequest;
 import com.aiot.common.dto.ai.AiDiagnosisResponse;
 import com.aiot.rule.model.RuleDefinition;
-import com.aiot.rule.repository.RuleDefinitionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 import java.util.List;
-import java.util.concurrent.Executor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class AiRuleDraftGenerationServiceTest {
 
-    private RuleDefinitionRepository ruleDefinitionRepository;
+    private RuleDraftDedupService ruleDraftDedupService;
     private AiRuleDraftGenerationService service;
 
     @BeforeEach
     void setUp() {
-        ruleDefinitionRepository = mock(RuleDefinitionRepository.class);
-        service = new AiRuleDraftGenerationService(ruleDefinitionRepository, mock(Executor.class));
+        ruleDraftDedupService = mock(RuleDraftDedupService.class);
+        service = new AiRuleDraftGenerationService(ruleDraftDedupService);
     }
 
+    // Implements [P0-C] 诊断触发路径委托受保护草稿创建入口：diagnosisId 回填 + 动作载荷归一
     @Test
-    void shouldGenerateDraftAndBackfillDiagnosisId() {
-        when(ruleDefinitionRepository.findAll()).thenReturn(List.of());
+    void shouldDelegateToSharedProtectedDraftCreation() {
+        when(ruleDraftDedupService.createDraftIfAbsent(any(), any(), any(), any(), any(), any()))
+                .thenReturn(RuleDefinition.builder().ruleId("draft-1").status("DRAFT").build());
 
         service.generateDraftIfEligible(request(), response());
 
-        ArgumentCaptor<RuleDefinition> captor = ArgumentCaptor.forClass(RuleDefinition.class);
-        verify(ruleDefinitionRepository).save(captor.capture());
-        RuleDefinition saved = captor.getValue();
-        assertEquals("diag-1", saved.getDiagnosisId());
-        assertEquals("DEVICE_OFFLINE", saved.getConditionEventType());
-        assertEquals("dev-1", saved.getConditionDeviceId());
-        assertEquals("DRAFT", saved.getStatus());
+        verify(ruleDraftDedupService).createDraftIfAbsent(
+                eq("DEVICE_OFFLINE"), eq("dev-1"), eq("summary"), eq("ALARM_CREATE"),
+                eq("act-1；act-2"), eq("diag-1"));
+    }
+
+    // Implements [P0-C] 幂等：既有草稿时共享入口返回既有定义，此处不重复触发第二次创建
+    @Test
+    void shouldPropagateExistingDraftFromSharedEntry() {
+        RuleDefinition existing = RuleDefinition.builder().ruleId("existing-rule").status("DRAFT").build();
+        when(ruleDraftDedupService.createDraftIfAbsent(any(), any(), any(), any(), any(), any()))
+                .thenReturn(existing);
+
+        service.generateDraftIfEligible(request(), response());
+
+        assertEquals("existing-rule", existing.getRuleId());
+        verify(ruleDraftDedupService).createDraftIfAbsent(
+                any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -51,21 +61,17 @@ class AiRuleDraftGenerationServiceTest {
                 .ruleDraftable(false)
                 .build());
 
-        verify(ruleDefinitionRepository, never()).save(any(RuleDefinition.class));
+        verifyNoInteractions(ruleDraftDedupService);
     }
 
     @Test
-    void shouldSkipWhenDraftAlreadyExists() {
-        when(ruleDefinitionRepository.findAll()).thenReturn(List.of(RuleDefinition.builder()
-                .ruleId("existing-rule")
-                .status("DRAFT")
-                .conditionDeviceId("dev-1")
-                .conditionEventType("DEVICE_OFFLINE")
-                .build()));
+    void shouldSkipWhenSceneTypeNotMapped() {
+        AiDiagnosisRequest request = request();
+        request.setSceneType("UNKNOWN_SCENE");
 
-        service.generateDraftIfEligible(request(), response());
+        service.generateDraftIfEligible(request, response());
 
-        verify(ruleDefinitionRepository, never()).save(any(RuleDefinition.class));
+        verifyNoInteractions(ruleDraftDedupService);
     }
 
     private AiDiagnosisRequest request() {
